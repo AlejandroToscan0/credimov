@@ -1,0 +1,16 @@
+# dependencias y compilados
+node_modules/
+dist/
+build/
+coverage/
+
+# variables de entorno (solo se sube el .env.example)
+.env
+.env.*
+!.env.example
+
+# sistema y editores
+.DS_Store
+*.log
+.vscode/
+.idea/
