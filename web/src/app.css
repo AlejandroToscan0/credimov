@@ -47,6 +47,36 @@ body {
   color: inherit;
 }
 
+.menu-rol {
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--borde);
+  border-radius: 0.5rem;
+  background: var(--superficie);
+}
+
+.menu-rol p {
+  margin: 1rem;
+  font-weight: 600;
+}
+
+.menu-rol ul {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-rol a {
+  display: block;
+  padding: 0.5rem 1rem;
+  color: var(--azul-credimov);
+}
+
+.menu-rol a[aria-current='page'] {
+  background: var(--fondo-aviso);
+  font-weight: 600;
+}
+
 .contenido {
   padding-block: 1.5rem 3rem;
 }

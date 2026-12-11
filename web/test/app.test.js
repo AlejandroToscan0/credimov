@@ -32,3 +32,19 @@ test('el ingreso pide usuario y contraseña sin enviar datos hasta que se conect
   assert.ok(html.includes('type="password"'))
   assert.match(html, /<button type="submit" disabled="">Ingresar<\/button>/)
 })
+
+test('muestra Evaluación solo en el menú del responsable de crédito', async () => {
+  const htmlAsesor = await renderizar({ ruta: '/solicitudes', sesion: { rol: 'asesor' } })
+  const htmlResponsable = await renderizar({ ruta: '/evaluacion', sesion: { rol: 'responsableCredito' } })
+
+  assert.ok(htmlAsesor.includes('Nueva solicitud'))
+  assert.ok(!htmlAsesor.includes('href="/evaluacion"'))
+  assert.ok(htmlResponsable.includes('href="/evaluacion" aria-current="page"'))
+})
+
+test('oculta el menú cuando falta una sesión con un rol conocido', async () => {
+  const html = await renderizar({ ruta: '/evaluacion', sesion: { rol: 'desconocido' } })
+
+  assert.ok(html.includes('Ingreso al sistema'))
+  assert.ok(!html.includes('<nav'))
+})
