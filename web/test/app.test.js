@@ -48,3 +48,12 @@ test('oculta el menú cuando falta una sesión con un rol conocido', async () =>
   assert.ok(html.includes('Ingreso al sistema'))
   assert.ok(!html.includes('<nav'))
 })
+
+test('avisa del bloqueo y desactiva el envío cuando la cuenta está bloqueada', async () => {
+  const html = await renderizar({ ruta: '/ingreso', alIngresar() {}, cuentaBloqueada: true })
+
+  assert.match(html, /role="alert">Cuenta bloqueada/)
+  assert.match(html, /<button type="submit" disabled="">Ingresar<\/button>/)
+  assert.ok(html.includes('cinco intentos fallidos'))
+  assert.ok(html.includes('15 minutos'))
+})

@@ -52,6 +52,13 @@
   background: var(--fondo-aviso);
 }
 
+.ingreso-bloqueo {
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 0.25rem solid #a12622;
+  color: #84211f;
+  background: #fff1ef;
+}
+
 .ingreso-panel a {
   color: var(--azul-credimov);
 }

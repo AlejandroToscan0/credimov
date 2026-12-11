@@ -2,11 +2,11 @@ import Ingreso from './Ingreso.jsx'
 import MenuRol from './MenuRol.jsx'
 import './app.css'
 
-export default function App({ ruta = '/', alIngresar, sesion }) {
+export default function App({ ruta = '/', alIngresar, sesion, cuentaBloqueada }) {
   if (ruta !== '/') {
     const rol = sesion?.rol
     if (rol !== 'asesor' && rol !== 'responsableCredito') {
-      return <Ingreso alIngresar={alIngresar} />
+      return <Ingreso alIngresar={alIngresar} cuentaBloqueada={cuentaBloqueada} />
     }
 
     return (
