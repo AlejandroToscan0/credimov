@@ -57,3 +57,19 @@ test('avisa del bloqueo y desactiva el envío cuando la cuenta está bloqueada',
   assert.ok(html.includes('cinco intentos fallidos'))
   assert.ok(html.includes('15 minutos'))
 })
+
+test('el asesor puede ver los campos del cliente, producto y monto de la solicitud', async () => {
+  const html = await renderizar({ ruta: '/solicitudes/nueva', sesion: { rol: 'asesor' } })
+
+  assert.ok(html.includes('Nueva solicitud de crédito'))
+  for (const campo of ['cedula', 'nombre', 'telefono', 'correo', 'producto', 'precio', 'entrada', 'plazo']) {
+    assert.ok(html.includes(`name="${campo}"`))
+  }
+  assert.ok(html.includes('Cuota referencial sin intereses'))
+  assert.match(html, /<button type="submit" disabled="">Continuar a autorización<\/button>/)
+})
+
+test('el responsable que abre la ruta de nueva solicitud no recibe el formulario', async () => {
+  const html = await renderizar({ ruta: '/solicitudes/nueva', sesion: { rol: 'responsableCredito' } })
+  assert.ok(!html.includes('Nueva solicitud de crédito'))
+})
