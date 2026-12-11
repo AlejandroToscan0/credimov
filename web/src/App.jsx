@@ -1,12 +1,18 @@
+import Ingreso from './Ingreso.jsx'
 import './app.css'
 
-export default function App() {
+export default function App({ ruta = '/', alIngresar }) {
+  if (ruta === '/ingreso') {
+    return <Ingreso alIngresar={alIngresar} />
+  }
+
   return (
     <main>
       <header className="cabecera">
         <div className="contenedor">
           <h1>CrediMov</h1>
           <p>Evaluación de crédito comercial en el almacén</p>
+          <a className="enlace-ingreso" href="/ingreso">Ingresar al sistema</a>
         </div>
       </header>
 

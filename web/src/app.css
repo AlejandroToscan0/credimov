@@ -41,6 +41,12 @@ body {
   font-size: 1.125rem;
 }
 
+.enlace-ingreso {
+  display: inline-block;
+  margin-block-start: 1rem;
+  color: inherit;
+}
+
 .contenido {
   padding-block: 1.5rem 3rem;
 }
