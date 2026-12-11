@@ -1,0 +1,61 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.contenedor {
+  width: min(68rem, calc(100% - 2rem));
+  margin-inline: auto;
+}
+
+.cabecera {
+  padding-block: clamp(2rem, 6vw, 4rem);
+}
+
+.cabecera h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  line-height: 1.1;
+}
+
+.cabecera p {
+  margin: 0.75rem 0 0;
+  font-size: 1.125rem;
+}
+
+.contenido {
+  padding-block: 1.5rem 3rem;
+}
+
+.aviso {
+  margin: 0 0 2rem;
+  padding: 0.75rem 1rem;
+  border-inline-start: 0.25rem solid;
+}
+
+.pasos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+  padding-inline-start: 1.75rem;
+}
+
+.pasos li {
+  margin-inline-start: 0.5rem;
+  padding: 1rem;
+  border: 1px solid;
+  border-radius: 0.5rem;
+}
+
+.pasos h3,
+.pasos p {
+  margin: 0;
+}
+
+.pasos p {
+  margin-block-start: 0.5rem;
+}
