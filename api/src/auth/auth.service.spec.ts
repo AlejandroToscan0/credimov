@@ -1,8 +1,9 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { ParametrosService } from '../parametros/parametros.service';
 import { Rol } from '../usuarios/entities/rol.entity';
 import { Usuario } from '../usuarios/entities/usuario.entity';
 import { UsuarioRol } from '../usuarios/entities/usuario-rol.entity';
@@ -25,6 +26,14 @@ describe('AuthService', () => {
   let servicio: AuthService;
   const repositorio = { findOne: jest.fn(), save: jest.fn() };
   const jwt = { signAsync: jest.fn() };
+  const valores: Record<string, number> = {
+    intentos_login: 5,
+    minutos_bloqueo: 15,
+  };
+  const parametros = {
+    obtenerNumero: jest.fn((clave: string) => Promise.resolve(valores[clave])),
+  };
+  const ahora = new Date('2026-12-13T10:00:00Z');
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -33,6 +42,7 @@ describe('AuthService', () => {
         AuthService,
         { provide: getRepositoryToken(Usuario), useValue: repositorio },
         { provide: JwtService, useValue: jwt },
+        { provide: ParametrosService, useValue: parametros },
       ],
     }).compile();
 
@@ -84,5 +94,79 @@ describe('AuthService', () => {
 
     // Assert
     await expect(intento).rejects.toThrow('Usuario o contraseña incorrectos');
+  });
+
+  it('suma un intento fallido cuando la clave no coincide', async () => {
+    // Arrange
+    const usuario = usuarioDePrueba('Clave123');
+    usuario.intentosFallidos = 2;
+    repositorio.findOne.mockResolvedValue(usuario);
+
+    // Act
+    const intento = servicio.ingresar(
+      { username: 'asesor1', clave: 'mala' },
+      ahora,
+    );
+
+    // Assert
+    await expect(intento).rejects.toThrow(UnauthorizedException);
+    expect(usuario.intentosFallidos).toBe(3);
+    expect(usuario.bloqueadoHasta).toBeNull();
+  });
+
+  it('bloquea la cuenta por 15 minutos al quinto intento fallido', async () => {
+    // Arrange
+    const usuario = usuarioDePrueba('Clave123');
+    usuario.intentosFallidos = 4;
+    repositorio.findOne.mockResolvedValue(usuario);
+
+    // Act
+    const intento = servicio.ingresar(
+      { username: 'asesor1', clave: 'mala' },
+      ahora,
+    );
+
+    // Assert
+    await expect(intento).rejects.toThrow(UnauthorizedException);
+    expect(usuario.bloqueadoHasta).toEqual(new Date('2026-12-13T10:15:00Z'));
+    expect(parametros.obtenerNumero).toHaveBeenCalledWith('minutos_bloqueo');
+  });
+
+  it('no deja entrar mientras dura el bloqueo, aunque la clave sea correcta', async () => {
+    // Arrange
+    const usuario = usuarioDePrueba('Clave123');
+    usuario.bloqueadoHasta = new Date('2026-12-13T10:05:00Z');
+    repositorio.findOne.mockResolvedValue(usuario);
+
+    // Act
+    const intento = servicio.ingresar(
+      { username: 'asesor1', clave: 'Clave123' },
+      ahora,
+    );
+
+    // Assert
+    await expect(intento).rejects.toThrow(ForbiddenException);
+    expect(jwt.signAsync).not.toHaveBeenCalled();
+  });
+
+  it('deja entrar cuando el bloqueo ya pasó y reinicia los intentos', async () => {
+    // Arrange
+    const usuario = usuarioDePrueba('Clave123');
+    usuario.intentosFallidos = 1;
+    usuario.bloqueadoHasta = new Date('2026-12-13T09:40:00Z');
+    repositorio.findOne.mockResolvedValue(usuario);
+    jwt.signAsync.mockResolvedValue('token-falso');
+
+    // Act
+    const respuesta = await servicio.ingresar(
+      { username: 'asesor1', clave: 'Clave123' },
+      ahora,
+    );
+
+    // Assert
+    expect(respuesta.token).toBe('token-falso');
+    expect(usuario.intentosFallidos).toBe(0);
+    expect(usuario.bloqueadoHasta).toBeNull();
+    expect(repositorio.save).toHaveBeenCalledWith(usuario);
   });
 });
