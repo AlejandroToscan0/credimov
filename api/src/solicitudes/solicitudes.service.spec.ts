@@ -60,6 +60,8 @@ describe('SolicitudesService', () => {
     expect(solicitud.asesor.id).toBe('asesor-1');
     expect(solicitud.producto).toBe('Refrigeradora de prueba');
     expect(solicitud.plazoMeses).toBe(12);
+    expect(solicitud.monto).toBe(1200);
+    expect(solicitud.cuotaReferencial).toBe(100);
     expect(solicitud.estado).toBe('pendiente');
   });
 

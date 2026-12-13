@@ -41,6 +41,18 @@ export class Solicitud {
   @Column({ name: 'plazo_meses', type: 'smallint' })
   plazoMeses: number;
 
+  @Column({ type: 'numeric', precision: 10, scale: 2, transformer: numerico })
+  monto: number;
+
+  @Column({
+    name: 'cuota_referencial',
+    type: 'numeric',
+    precision: 10,
+    scale: 2,
+    transformer: numerico,
+  })
+  cuotaReferencial: number;
+
   @Column({ length: 30, default: 'pendiente' })
   estado: string;
 

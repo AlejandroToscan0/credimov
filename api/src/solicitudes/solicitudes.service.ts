@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Persona } from '../usuarios/entities/persona.entity';
 import { Usuario } from '../usuarios/entities/usuario.entity';
+import { calcularMontoYCuota } from './calculo-solicitud';
 import { CrearSolicitudDto } from './dto/crear-solicitud.dto';
 import { Solicitud } from './entities/solicitud.entity';
 
@@ -19,6 +20,12 @@ export class SolicitudesService {
     datos: CrearSolicitudDto,
     idAsesor: string,
   ): Promise<Solicitud> {
+    // Se calcula antes de guardar al cliente para no dejar datos si la entrada no es válida
+    const { monto, cuotaReferencial } = calcularMontoYCuota(
+      datos.precio,
+      datos.entrada,
+      datos.plazo,
+    );
     const cliente = await this.buscarOCrearCliente(datos);
 
     const solicitud = this.solicitudes.create({
@@ -28,6 +35,8 @@ export class SolicitudesService {
       precio: datos.precio,
       entrada: datos.entrada,
       plazoMeses: datos.plazo,
+      monto,
+      cuotaReferencial,
       estado: 'pendiente',
     });
     return this.solicitudes.save(solicitud);
