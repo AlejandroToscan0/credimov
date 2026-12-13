@@ -1,6 +1,22 @@
+import { useState } from 'react'
+import { calcularMontos } from './calculoSolicitud.js'
 import './solicitud.css'
 
+const moneda = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
+
+function mostrarMonto(centavos) {
+  return centavos === null ? '—' : moneda.format(centavos / 100)
+}
+
 export default function SolicitudNueva() {
+  const [compra, setCompra] = useState({ precio: '', entrada: '', plazo: '' })
+  const { monto, cuota } = calcularMontos(compra)
+
+  function cambiarCompra(evento) {
+    const { name, value } = evento.target
+    setCompra((anterior) => ({ ...anterior, [name]: value }))
+  }
+
   return (
     <section className="solicitud" aria-labelledby="titulo-solicitud">
       <h2 id="titulo-solicitud">Nueva solicitud de crédito</h2>
@@ -34,23 +50,23 @@ export default function SolicitudNueva() {
           </label>
           <label>
             Precio de venta (USD)
-            <input name="precio" type="number" step="0.01" />
+            <input id="precio" name="precio" type="number" step="0.01" value={compra.precio} onChange={cambiarCompra} />
           </label>
           <label>
             Entrada (USD)
-            <input name="entrada" type="number" step="0.01" />
+            <input id="entrada" name="entrada" type="number" step="0.01" value={compra.entrada} onChange={cambiarCompra} />
           </label>
           <label>
             Monto a financiar (USD)
-            <output>—</output>
+            <output htmlFor="precio entrada">{mostrarMonto(monto)}</output>
           </label>
           <label>
             Plazo en meses
-            <input name="plazo" type="number" />
+            <input id="plazo" name="plazo" type="number" value={compra.plazo} onChange={cambiarCompra} />
           </label>
           <label>
             Cuota referencial sin intereses (USD)
-            <output>—</output>
+            <output htmlFor="precio entrada plazo">{mostrarMonto(cuota)}</output>
           </label>
         </fieldset>
 
