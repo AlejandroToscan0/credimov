@@ -29,5 +29,55 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Pruebas unitarias
-        run: npm test
+      - name: Pruebas unitarias con cobertura
+        run: npm run test:cov
+
+      - name: Guardar reporte de cobertura
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-api
+          path: api/coverage
+
+  integracion:
+    name: Integración con PostgreSQL
+    runs-on: ubuntu-latest
+    needs: api
+    # Base de pruebas aparte; la clave sale del secret DB_TEST_PASSWORD
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: credimov_test
+          POSTGRES_USER: credimov
+          POSTGRES_PASSWORD: ${{ secrets.DB_TEST_PASSWORD }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U credimov -d credimov_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: credimov_test
+      DB_USER: credimov
+      DB_PASSWORD: ${{ secrets.DB_TEST_PASSWORD }}
+      JWT_SECRET: secreto_solo_para_pruebas
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Pruebas e2e contra la base de pruebas
+        run: npm run test:e2e
