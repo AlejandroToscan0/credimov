@@ -1,8 +1,11 @@
 name: CI/CD CrediMov
 
+# Corre en las tres ramas del proyecto y en los PR que van hacia ellas
 on:
   push:
+    branches: [desarrollo, pruebas, master]
   pull_request:
+    branches: [desarrollo, pruebas, master]
 
 jobs:
   api:
