@@ -21,7 +21,8 @@
   font-weight: 600;
 }
 
-.solicitud-grupo label {
+.solicitud-grupo > label,
+.solicitud-campo {
   display: grid;
   align-content: start;
   gap: 0.25rem;
@@ -40,6 +41,15 @@
 
 .solicitud-grupo input {
   width: 100%;
+}
+
+.solicitud-grupo input[aria-invalid='true'] {
+  border-color: #a12622;
+}
+
+.solicitud-error {
+  color: #84211f;
+  font-size: 0.875rem;
 }
 
 .solicitud-grupo output,
