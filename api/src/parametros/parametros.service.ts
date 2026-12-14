@@ -15,6 +15,12 @@ export class ParametrosService {
     if (!parametro) {
       throw new InternalServerErrorException(`Falta el parámetro ${clave}`);
     }
-    return Number(parametro.valor);
+    const valor = Number(parametro.valor);
+    if (Number.isNaN(valor)) {
+      throw new InternalServerErrorException(
+        `El parámetro ${clave} no es un número`,
+      );
+    }
+    return valor;
   }
 }

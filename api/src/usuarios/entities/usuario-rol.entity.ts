@@ -4,15 +4,19 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn,
+  PrimaryColumn,
 } from 'typeorm';
 import { Rol } from './rol.entity';
 import { Usuario } from './usuario.entity';
 
+// Clave compuesta (id_usuario, id_rol) como en el DER
 @Entity('usuario_rol')
 export class UsuarioRol {
-  @PrimaryGeneratedColumn('uuid', { name: 'id_usuario_rol' })
-  id: string;
+  @PrimaryColumn('uuid', { name: 'id_usuario' })
+  idUsuario: string;
+
+  @PrimaryColumn('uuid', { name: 'id_rol' })
+  idRol: string;
 
   @ManyToOne(() => Usuario, (usuario) => usuario.roles)
   @JoinColumn({ name: 'id_usuario' })
@@ -22,9 +26,12 @@ export class UsuarioRol {
   @JoinColumn({ name: 'id_rol' })
   rol: Rol;
 
-  @CreateDateColumn({ name: 'fecha_asignacion', type: 'timestamptz' })
+  @CreateDateColumn({ name: 'fecha_asignacion', type: 'timestamp' })
   fechaAsignacion: Date;
 
-  @Column({ length: 20, default: 'activo' })
-  estado: string;
+  @Column({ default: true })
+  activo: boolean;
+
+  @Column({ name: 'fecha_cambio', type: 'timestamp', nullable: true })
+  fechaCambio: Date | null;
 }

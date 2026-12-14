@@ -16,21 +16,22 @@ export class CrearSolicitudDto {
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(100)
+  @MaxLength(80)
   nombres: string;
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(100)
+  @MaxLength(80)
   apellidos: string;
 
   @IsString()
   @IsNotEmpty()
   @MaxLength(15)
-  telefono: string;
+  celular: string;
 
   @IsOptional()
   @IsEmail()
+  @MaxLength(120)
   correo?: string;
 
   @IsString()

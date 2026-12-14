@@ -24,7 +24,7 @@ describe('ParametrosService', () => {
     // Arrange
     repositorio.findOne.mockResolvedValue({
       clave: 'intentos_login',
-      valor: '5.00',
+      valor: '5',
     });
 
     // Act
@@ -43,5 +43,19 @@ describe('ParametrosService', () => {
 
     // Assert
     await expect(consulta).rejects.toThrow(InternalServerErrorException);
+  });
+
+  it('avisa cuando el valor guardado no es un número', async () => {
+    // Arrange
+    repositorio.findOne.mockResolvedValue({
+      clave: 'intentos_login',
+      valor: 'cinco',
+    });
+
+    // Act
+    const consulta = servicio.obtenerNumero('intentos_login');
+
+    // Assert
+    await expect(consulta).rejects.toThrow('no es un número');
   });
 });

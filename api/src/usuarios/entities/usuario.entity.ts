@@ -10,6 +10,9 @@ import {
 import { Persona } from './persona.entity';
 import { UsuarioRol } from './usuario-rol.entity';
 
+// Estados de la cuenta según el DER: pendiente, activa o deshabilitada
+export const CUENTA_ACTIVA = 'activa';
+
 @Entity('usuario')
 export class Usuario {
   @PrimaryGeneratedColumn('uuid', { name: 'id_usuario' })
@@ -19,23 +22,26 @@ export class Usuario {
   @JoinColumn({ name: 'id_persona' })
   persona: Persona;
 
-  @Column({ length: 30, unique: true })
+  @Column({ length: 50, unique: true })
   username: string;
 
   // Nunca se guarda la contraseña, solo el hash de bcrypt
   @Column({ name: 'password_hash', length: 255 })
   passwordHash: string;
 
-  @Column({ length: 20, default: 'activo' })
+  @Column({ length: 20, default: 'pendiente' })
   estado: string;
+
+  @Column({ name: 'correo_verificado', default: false })
+  correoVerificado: boolean;
 
   @Column({ name: 'intentos_fallidos', type: 'smallint', default: 0 })
   intentosFallidos: number;
 
-  @Column({ name: 'bloqueado_hasta', type: 'timestamptz', nullable: true })
+  @Column({ name: 'bloqueado_hasta', type: 'timestamp', nullable: true })
   bloqueadoHasta: Date | null;
 
-  @CreateDateColumn({ name: 'fecha_creacion', type: 'timestamptz' })
+  @CreateDateColumn({ name: 'fecha_creacion', type: 'timestamp' })
   fechaCreacion: Date;
 
   @OneToMany(() => UsuarioRol, (usuarioRol) => usuarioRol.usuario)

@@ -10,15 +10,15 @@ import { UsuarioRol } from '../usuarios/entities/usuario-rol.entity';
 import { AuthService } from './auth.service';
 
 function usuarioDePrueba(clave: string): Usuario {
-  const rol = { nombre: 'asesor' } as Rol;
+  const rol = { nombre: 'asesor', activo: true } as Rol;
   return {
     id: 'u-1',
     username: 'asesor1',
     passwordHash: bcrypt.hashSync(clave, 4),
-    estado: 'activo',
+    estado: 'activa',
     intentosFallidos: 0,
     bloqueadoHasta: null,
-    roles: [{ rol, estado: 'activo' } as UsuarioRol],
+    roles: [{ rol, activo: true } as UsuarioRol],
   } as Usuario;
 }
 
@@ -168,5 +168,39 @@ describe('AuthService', () => {
     expect(usuario.intentosFallidos).toBe(0);
     expect(usuario.bloqueadoHasta).toBeNull();
     expect(repositorio.save).toHaveBeenCalledWith(usuario);
+  });
+
+  it('no pone en el token un rol desactivado', async () => {
+    // Arrange
+    const usuario = usuarioDePrueba('Clave123');
+    usuario.roles[0].rol.activo = false;
+    repositorio.findOne.mockResolvedValue(usuario);
+    jwt.signAsync.mockResolvedValue('token-falso');
+
+    // Act
+    const respuesta = await servicio.ingresar(
+      { username: 'asesor1', clave: 'Clave123' },
+      ahora,
+    );
+
+    // Assert
+    expect(respuesta.roles).toEqual([]);
+    expect(respuesta.rol).toBeNull();
+  });
+
+  it('rechaza una cuenta que todavía está pendiente', async () => {
+    // Arrange
+    const usuario = usuarioDePrueba('Clave123');
+    usuario.estado = 'pendiente';
+    repositorio.findOne.mockResolvedValue(usuario);
+
+    // Act
+    const intento = servicio.ingresar({
+      username: 'asesor1',
+      clave: 'Clave123',
+    });
+
+    // Assert
+    await expect(intento).rejects.toThrow(UnauthorizedException);
   });
 });

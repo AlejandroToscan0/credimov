@@ -9,7 +9,7 @@ const datos: CrearSolicitudDto = {
   cedula: '0000000001',
   nombres: 'Cliente',
   apellidos: 'De Prueba',
-  telefono: '0990000000',
+  celular: '0990000000',
   producto: 'Refrigeradora de prueba',
   precio: 1250,
   entrada: 50,
@@ -19,6 +19,7 @@ const datos: CrearSolicitudDto = {
 describe('SolicitudesService', () => {
   let servicio: SolicitudesService;
   const solicitudes = {
+    count: jest.fn(),
     create: jest.fn((valores: Partial<Solicitud>) => valores),
     save: jest.fn((solicitud: Solicitud) => Promise.resolve(solicitud)),
   };
@@ -44,6 +45,7 @@ describe('SolicitudesService', () => {
   it('registra la solicitud de un cliente nuevo en estado pendiente', async () => {
     // Arrange
     personas.findOne.mockResolvedValue(null);
+    solicitudes.count.mockResolvedValue(11);
 
     // Act
     const solicitud = await servicio.registrar(datos, 'asesor-1');
@@ -60,9 +62,10 @@ describe('SolicitudesService', () => {
     expect(solicitud.asesor.id).toBe('asesor-1');
     expect(solicitud.producto).toBe('Refrigeradora de prueba');
     expect(solicitud.plazoMeses).toBe(12);
-    expect(solicitud.monto).toBe(1200);
-    expect(solicitud.cuotaReferencial).toBe(100);
-    expect(solicitud.estado).toBe('pendiente');
+    expect(solicitud.numero).toBe('SOL-000012');
+    expect(solicitud.montoFinanciar).toBe(1200);
+    expect(solicitud.cuotaPedida).toBe(100);
+    expect(solicitud.estado).toBe('registrada');
   });
 
   it('usa la misma persona si el cliente ya existe', async () => {
@@ -73,9 +76,10 @@ describe('SolicitudesService', () => {
       nombres: 'Cliente',
       apellidos: 'De Prueba',
       correo: 'cliente@prueba.ec',
-      telefono: '0980000000',
+      celular: '0980000000',
     } as Persona;
     personas.findOne.mockResolvedValue(existente);
+    solicitudes.count.mockResolvedValue(0);
 
     // Act
     const solicitud = await servicio.registrar(datos, 'asesor-1');
@@ -83,7 +87,7 @@ describe('SolicitudesService', () => {
     // Assert
     expect(personas.create).not.toHaveBeenCalled();
     expect(solicitud.cliente.id).toBe('p-1');
-    expect(solicitud.cliente.telefono).toBe('0990000000');
+    expect(solicitud.cliente.celular).toBe('0990000000');
     expect(solicitud.cliente.correo).toBe('cliente@prueba.ec');
   });
 });
