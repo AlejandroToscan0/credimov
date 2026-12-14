@@ -90,4 +90,19 @@ describe('SolicitudesService', () => {
     expect(solicitud.cliente.celular).toBe('0990000000');
     expect(solicitud.cliente.correo).toBe('cliente@prueba.ec');
   });
+
+  it('no guarda al cliente si la entrada no es válida', async () => {
+    // Arrange
+    const conEntradaAlta = { ...datos, entrada: 1250 };
+
+    // Act
+    const registro = servicio.registrar(conEntradaAlta, 'asesor-1');
+
+    // Assert
+    await expect(registro).rejects.toThrow(
+      'La entrada debe ser menor que el precio',
+    );
+    expect(personas.save).not.toHaveBeenCalled();
+    expect(solicitudes.save).not.toHaveBeenCalled();
+  });
 });
