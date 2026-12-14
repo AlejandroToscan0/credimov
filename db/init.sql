@@ -231,3 +231,79 @@ alter table venta
    add constraint fk_venta_id_propuesta foreign key (id_propuesta)
       references propuesta (id_propuesta)
       on delete restrict on update restrict;
+
+/* ===================== Control ===================== */
+
+create table bitacora (
+   id_bitacora            uuid             not null default gen_random_uuid(),
+   id_usuario             uuid             null,
+   id_solicitud           uuid             null,
+   accion                 varchar(50)      not null,
+   resultado              varchar(20)      not null,
+   detalle                varchar(300)     null,
+   fecha                  timestamp        not null default now(),
+   constraint pk_bitacora primary key (id_bitacora)
+);
+
+comment on table bitacora is 'Registro de solo inserción de acciones y verificaciones.';
+comment on column bitacora.detalle is 'Información adicional, sin datos financieros.';
+
+create table parametro (
+   id_parametro           uuid             not null default gen_random_uuid(),
+   clave                  varchar(50)      not null,
+   valor                  varchar(50)      not null,
+   descripcion            varchar(200)     null,
+   id_usuario_modifica    uuid             null,
+   fecha_actualizacion    timestamp        not null default now(),
+   constraint pk_parametro primary key (id_parametro),
+   constraint ak_parametro_clave unique (clave)
+);
+
+comment on table parametro is 'Valores de negocio configurables. La API los lee de aquí, nunca van quemados en el código.';
+
+-- R13 ejecuta
+alter table bitacora
+   add constraint fk_bitacora_id_usuario foreign key (id_usuario)
+      references usuario (id_usuario)
+      on delete restrict on update restrict;
+
+-- R14 se audita en
+alter table bitacora
+   add constraint fk_bitacora_id_solicitud foreign key (id_solicitud)
+      references solicitud (id_solicitud)
+      on delete restrict on update restrict;
+
+-- R15 modifica
+alter table parametro
+   add constraint fk_parametro_id_usuario_modifica foreign key (id_usuario_modifica)
+      references usuario (id_usuario)
+      on delete restrict on update restrict;
+
+-- La bitácora es de solo inserción: no se puede cambiar ni borrar un registro
+create function bitacora_solo_insercion() returns trigger as $$
+begin
+   raise exception 'La bitácora no se puede modificar ni borrar';
+end;
+$$ language plpgsql;
+
+create trigger tr_bitacora_solo_insercion
+   before update or delete on bitacora
+   for each row execute function bitacora_solo_insercion();
+
+/* ===================== Datos iniciales ===================== */
+
+-- Los nombres de los roles son los mismos que usan la API y la web
+insert into rol (nombre, descripcion) values
+   ('asesor', 'Registra solicitudes, pide la autorización y registra la venta'),
+   ('responsableCredito', 'Revisa el resumen financiero y registra la propuesta'),
+   ('administrador', 'Administra usuarios, roles y parámetros');
+
+insert into parametro (clave, valor, descripcion) values
+   ('porcentaje_cuota_maxima', '40', 'Porcentaje del disponible mensual que puede ir a la cuota (RN-01)'),
+   ('meses_requeridos', '3', 'Meses completos de movimientos para evaluar (RN-02)'),
+   ('porcentaje_minimo_parcial', '50', 'Parte de la cuota pedida que debe cubrir la máxima para sugerir crédito parcial (RN-03)'),
+   ('redondeo_parcial', '50', 'Múltiplo al que se redondea hacia abajo el monto del crédito parcial (RN-03)'),
+   ('porcentaje_variacion_maxima', '30', 'Variación de ingresos entre meses que manda el caso a revisión (RN-04)'),
+   ('vigencia_autorizacion_horas', '24', 'Horas que dura la autorización del cliente'),
+   ('intentos_login', '5', 'Intentos fallidos seguidos antes de bloquear la cuenta'),
+   ('minutos_bloqueo', '15', 'Minutos que dura el bloqueo de la cuenta');
