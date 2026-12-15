@@ -7,7 +7,7 @@ import { createServer } from 'vite'
 async function cargarModulo(ruta) {
   const vite = await createServer({
     appType: 'custom',
-    server: { middlewareMode: true, hmr: { port: 0 }, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   })
 
   try {

@@ -16,7 +16,7 @@ export function calcularMontos({ precio, entrada, plazo }) {
   const entradaCentavos = leerCentavos(entrada)
   const meses = leerPlazo(plazo)
 
-  if (precioCentavos === null || precioCentavos === 0 || entradaCentavos === null || entradaCentavos > precioCentavos) {
+  if (precioCentavos === null || precioCentavos === 0 || entradaCentavos === null || entradaCentavos >= precioCentavos) {
     return { monto: null, cuota: null }
   }
 

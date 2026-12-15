@@ -7,22 +7,36 @@ import './app.css'
 export default function App({
   ruta = '/',
   alIngresar,
+  alSalir,
   sesion,
   cuentaBloqueada,
+  mensajeIngreso,
+  enviandoIngreso,
+  alCambiarUsuario,
+  alRegistrarSolicitud,
   solicitudParaAutorizar,
   alAutorizarMovimientos,
 }) {
   if (ruta !== '/') {
     const rol = sesion?.rol
     if (rol !== 'asesor' && rol !== 'responsableCredito') {
-      return <Ingreso alIngresar={alIngresar} cuentaBloqueada={cuentaBloqueada} />
+      return (
+        <Ingreso
+          alIngresar={alIngresar}
+          cuentaBloqueada={cuentaBloqueada}
+          mensaje={mensajeIngreso}
+          enviando={enviandoIngreso}
+          alCambiarUsuario={alCambiarUsuario}
+        />
+      )
     }
 
     return (
       <main className="contenedor contenido">
         <h1>CrediMov</h1>
         <MenuRol rol={rol} ruta={ruta} />
-        {rol === 'asesor' && ruta === '/solicitudes/nueva' && <SolicitudNueva />}
+        {alSalir && <button type="button" onClick={alSalir}>Cerrar sesión</button>}
+        {rol === 'asesor' && ruta === '/solicitudes/nueva' && <SolicitudNueva alRegistrar={alRegistrarSolicitud} />}
         {rol === 'asesor' && ruta === '/solicitudes/autorizacion' && (
           <AutorizacionCliente
             solicitud={solicitudParaAutorizar}
