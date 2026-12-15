@@ -1,6 +1,7 @@
 import AutorizacionCliente from './AutorizacionCliente.jsx'
 import Ingreso from './Ingreso.jsx'
 import MenuRol from './MenuRol.jsx'
+import ResumenFinanciero from './ResumenFinanciero.jsx'
 import SolicitudNueva from './SolicitudNueva.jsx'
 import './app.css'
 
@@ -16,6 +17,7 @@ export default function App({
   alRegistrarSolicitud,
   solicitudParaAutorizar,
   alAutorizarMovimientos,
+  resumenFinanciero,
 }) {
   if (ruta !== '/') {
     const rol = sesion?.rol
@@ -36,6 +38,7 @@ export default function App({
         <h1>CrediMov</h1>
         <MenuRol rol={rol} ruta={ruta} />
         {alSalir && <button type="button" onClick={alSalir}>Cerrar sesión</button>}
+        {rol === 'responsableCredito' && ruta === '/evaluacion' && <ResumenFinanciero resumen={resumenFinanciero} />}
         {rol === 'asesor' && ruta === '/solicitudes/nueva' && <SolicitudNueva alRegistrar={alRegistrarSolicitud} />}
         {rol === 'asesor' && ruta === '/solicitudes/autorizacion' && (
           <AutorizacionCliente

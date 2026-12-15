@@ -1,0 +1,35 @@
+.resumen-financiero {
+  max-width: 62rem;
+  margin-block: 1.5rem;
+}
+
+.resumen-tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.resumen-tarjeta {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 0.5rem;
+  background: var(--superficie);
+}
+
+.resumen-tarjeta dd {
+  margin: 0.25rem 0 0;
+  color: var(--azul-credimov);
+  font-size: clamp(1.125rem, 3vw, 1.625rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.resumen-tarjeta small {
+  display: block;
+  color: var(--texto);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
