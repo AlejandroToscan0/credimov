@@ -8,7 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { ParametrosService } from '../parametros/parametros.service';
-import { Usuario } from '../usuarios/entities/usuario.entity';
+import { CUENTA_ACTIVA, Usuario } from '../usuarios/entities/usuario.entity';
 import { LoginDto } from './dto/login.dto';
 
 export interface RespuestaLogin {
@@ -33,7 +33,7 @@ export class AuthService {
     });
 
     // El mismo mensaje para usuario y clave, así no se sabe cuál falló
-    if (!usuario || usuario.estado !== 'activo') {
+    if (!usuario || usuario.estado !== CUENTA_ACTIVA) {
       throw new UnauthorizedException('Usuario o contraseña incorrectos');
     }
 
@@ -60,7 +60,7 @@ export class AuthService {
     }
 
     const roles = (usuario.roles ?? [])
-      .filter((asignado) => asignado.estado === 'activo')
+      .filter((asignado) => asignado.activo && asignado.rol.activo)
       .map((asignado) => asignado.rol.nombre);
 
     const token = await this.jwt.signAsync({

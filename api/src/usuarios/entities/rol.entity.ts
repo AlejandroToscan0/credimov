@@ -12,9 +12,10 @@ export class Rol {
   @Column({ length: 50, unique: true })
   nombre: string;
 
-  @Column({ length: 150, nullable: true })
+  @Column({ type: 'varchar', length: 200, nullable: true })
   descripcion: string | null;
 
-  @Column({ length: 20, default: 'activo' })
-  estado: string;
+  // Un rol desactivado no da permisos a nadie
+  @Column({ default: true })
+  activo: boolean;
 }

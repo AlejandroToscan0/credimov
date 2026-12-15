@@ -1,26 +1,31 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 @Entity('persona')
 export class Persona {
   @PrimaryGeneratedColumn('uuid', { name: 'id_persona' })
   id: string;
 
-  @Column({ length: 100 })
-  nombres: string;
-
-  @Column({ length: 100 })
-  apellidos: string;
-
-  // Cédula del cliente o del empleado
-  @Column({ length: 20, unique: true })
+  // Cédula o RUC
+  @Column({ length: 13, unique: true })
   identificacion: string;
 
-  @Column({ length: 100, nullable: true })
+  @Column({ length: 80 })
+  nombres: string;
+
+  @Column({ length: 80 })
+  apellidos: string;
+
+  @Column({ type: 'varchar', length: 120, nullable: true, unique: true })
   correo: string | null;
 
-  @Column({ length: 15, nullable: true })
-  telefono: string | null;
+  @Column({ type: 'varchar', length: 15, nullable: true })
+  celular: string | null;
 
-  @Column({ length: 20, default: 'activo' })
-  estado: string;
+  @CreateDateColumn({ name: 'fecha_registro', type: 'timestamp' })
+  fechaRegistro: Date;
 }
