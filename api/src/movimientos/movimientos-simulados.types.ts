@@ -9,6 +9,7 @@ export type TipoMovimientoSimulado = 'ingreso' | 'egreso';
 
 export interface PlantillaMovimientoSimulado {
   readonly id: string;
+  readonly referenciaOperacion?: string;
   readonly mesesAtras: 0 | 1 | 2;
   readonly diaDelMes: number;
   readonly tipo: TipoMovimientoSimulado;
@@ -25,11 +26,14 @@ export interface PerfilMovimientosSimulado {
 
 export interface MovimientoSimulado {
   id: string;
+  referenciaOperacion?: string;
   fecha: string;
   tipo: TipoMovimientoSimulado;
   categoria: string | null;
   descripcion: string | null;
   monto: number;
+  duplicado: boolean;
+  duplicadoDe: string | null;
 }
 
 export interface ConsultaMovimientosSimulados {
