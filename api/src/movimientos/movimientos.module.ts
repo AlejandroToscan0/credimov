@@ -1,17 +1,18 @@
 import { Module } from '@nestjs/common';
 import { MovimientosSimuladosService } from './movimientos-simulados.service';
-import type { PerfilMovimientosSimulado } from './movimientos-simulados.types';
 import {
   CATALOGO_MOVIMIENTOS_SIMULADOS,
   RELOJ_MOVIMIENTOS,
 } from './movimientos.tokens';
-
-const catalogoVacio: readonly PerfilMovimientosSimulado[] = [];
+import { PERFILES_MOVIMIENTOS_SIMULADOS } from './perfiles-movimientos.simulados';
 
 @Module({
   providers: [
     MovimientosSimuladosService,
-    { provide: CATALOGO_MOVIMIENTOS_SIMULADOS, useValue: catalogoVacio },
+    {
+      provide: CATALOGO_MOVIMIENTOS_SIMULADOS,
+      useValue: PERFILES_MOVIMIENTOS_SIMULADOS,
+    },
     {
       provide: RELOJ_MOVIMIENTOS,
       useValue: { ahora: () => new Date() },
