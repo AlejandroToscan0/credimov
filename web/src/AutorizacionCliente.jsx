@@ -1,15 +1,33 @@
 import { useState } from 'react'
 import './autorizacion.css'
 
+export function EstadoSinAutorizacion() {
+  return (
+    <div className="autorizacion-negativa" role="status">
+      <h3>Sin autorización de movimientos</h3>
+      <p>
+        El cliente decidió no autorizar la revisión. La evaluación de crédito no continuará y no se consultarán movimientos.
+      </p>
+      <p>
+        El asesor puede seguir con el pago habitual del almacén, fuera de la evaluación de CrediMov.
+      </p>
+      <p className="autorizacion-integracion">
+        Esta decisión todavía no se guarda porque la API de autorización está pendiente de integración.
+      </p>
+      <a href="/solicitudes">Continuar con pago habitual</a>
+    </div>
+  )
+}
+
 export default function AutorizacionCliente({ solicitud, alAutorizar }) {
-  const [consentimiento, setConsentimiento] = useState(false)
+  const [decision, setDecision] = useState('')
   const solicitudDisponible = Boolean(solicitud)
   const callbackDisponible = typeof alAutorizar === 'function'
-  const puedeAutorizar = solicitudDisponible && callbackDisponible
+  const puedeAutorizar = decision === 'autoriza' && solicitudDisponible && callbackDisponible
 
   function enviarAutorizacion(evento) {
     evento.preventDefault()
-    if (!consentimiento || !puedeAutorizar) return
+    if (!puedeAutorizar) return
 
     alAutorizar(solicitud)
   }
@@ -42,15 +60,40 @@ export default function AutorizacionCliente({ solicitud, alAutorizar }) {
       </div>
 
       <form onSubmit={enviarAutorizacion}>
-        <label className="autorizacion-eleccion">
-          <input
-            type="checkbox"
-            name="autorizaMovimientos"
-            checked={consentimiento}
-            onChange={(evento) => setConsentimiento(evento.target.checked)}
-          />
-          Autorizo la revisión del resumen de movimientos de los últimos tres meses.
-        </label>
+        <fieldset className="autorizacion-decision">
+          <legend>Decisión del cliente</legend>
+          <label className="autorizacion-eleccion">
+            <input
+              type="radio"
+              name="decisionAutorizacion"
+              value="autoriza"
+              checked={decision === 'autoriza'}
+              disabled={!solicitudDisponible}
+              onChange={(evento) => setDecision(evento.target.value)}
+            />
+            <span>
+              <strong>Sí autoriza</strong>
+              Permite revisar el resumen de movimientos de los últimos tres meses.
+            </span>
+          </label>
+
+          <label className="autorizacion-eleccion autorizacion-eleccion-negativa">
+            <input
+              type="radio"
+              name="decisionAutorizacion"
+              value="noAutoriza"
+              checked={decision === 'noAutoriza'}
+              disabled={!solicitudDisponible}
+              onChange={(evento) => setDecision(evento.target.value)}
+            />
+            <span>
+              <strong>No autoriza</strong>
+              Continúa con el pago habitual sin evaluar movimientos en CrediMov.
+            </span>
+          </label>
+        </fieldset>
+
+        {decision === 'noAutoriza' && <EstadoSinAutorizacion />}
 
         {!solicitudDisponible && (
           <p className="autorizacion-pendiente" role="status">
@@ -66,7 +109,7 @@ export default function AutorizacionCliente({ solicitud, alAutorizar }) {
 
         <div className="autorizacion-acciones">
           <a href="/solicitudes/nueva">Volver a la solicitud</a>
-          <button type="submit" disabled={!consentimiento || !puedeAutorizar}>
+          <button type="submit" disabled={!puedeAutorizar}>
             Autorizar y continuar
           </button>
         </div>

@@ -29,9 +29,23 @@ test('explica el consentimiento y el periodo antes de autorizar', async () => {
   assert.ok(html.includes('Consentimiento informado'))
   assert.ok(html.includes('evaluar únicamente esta solicitud de crédito comercial'))
   assert.ok(html.includes('últimos tres meses'))
-  assert.match(html, /<input[^>]*name="autorizaMovimientos"/)
+  assert.match(html, /<input[^>]*name="decisionAutorizacion"[^>]*value="autoriza"/)
+  assert.match(html, /<input[^>]*name="decisionAutorizacion"[^>]*value="noAutoriza"/)
+  assert.ok(html.includes('Continúa con el pago habitual sin evaluar movimientos en CrediMov.'))
   assert.match(html, /<button type="submit" disabled="">Autorizar y continuar<\/button>/)
   assert.ok(!html.includes('Registre primero la solicitud'))
+})
+
+test('explica la negativa y el paso a pago habitual sin fingir que se guardó', async () => {
+  const { EstadoSinAutorizacion } = await cargarModulo('/src/AutorizacionCliente.jsx')
+  const html = renderToStaticMarkup(createElement(EstadoSinAutorizacion))
+
+  assert.ok(html.includes('Sin autorización de movimientos'))
+  assert.ok(html.includes('La evaluación de crédito no continuará'))
+  assert.ok(html.includes('no se consultarán movimientos'))
+  assert.ok(html.includes('pago habitual del almacén'))
+  assert.ok(html.includes('todavía no se guarda'))
+  assert.ok(html.includes('href="/solicitudes"'))
 })
 
 test('explica que la API de autorización sigue pendiente cuando ya existe la solicitud', async () => {
