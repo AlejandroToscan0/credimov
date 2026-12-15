@@ -10,6 +10,8 @@ services:
       - "5432:5432"
     volumes:
       - datos:/var/lib/postgresql/data
+      # Crea las tablas y carga los parámetros la primera vez (docker compose down -v para repetir)
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
