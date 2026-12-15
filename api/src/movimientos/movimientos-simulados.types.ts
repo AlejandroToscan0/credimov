@@ -7,6 +7,11 @@ export type TipoPerfilMovimientos =
 
 export type TipoMovimientoSimulado = 'ingreso' | 'egreso';
 
+export interface MetadatosTransferenciaSimulada {
+  readonly identificacionTitularOrigen?: string;
+  readonly identificacionTitularDestino?: string;
+}
+
 export interface PlantillaMovimientoSimulado {
   readonly id: string;
   readonly referenciaOperacion?: string;
@@ -16,6 +21,7 @@ export interface PlantillaMovimientoSimulado {
   readonly categoria: string | null;
   readonly descripcion: string | null;
   readonly monto: number;
+  readonly transferencia?: MetadatosTransferenciaSimulada;
 }
 
 export interface PerfilMovimientosSimulado {
@@ -32,6 +38,7 @@ export interface MovimientoSimulado {
   categoria: string | null;
   descripcion: string | null;
   monto: number;
+  transferencia?: MetadatosTransferenciaSimulada;
   duplicado: boolean;
   duplicadoDe: string | null;
 }
@@ -42,6 +49,7 @@ export interface ConsultaMovimientosSimulados {
   desde: string;
   hasta: string;
   movimientos: MovimientoSimulado[];
+  transferenciasPropias: MovimientoSimulado[];
 }
 
 export interface RelojMovimientos {

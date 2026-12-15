@@ -10,7 +10,10 @@ import {
   CATALOGO_MOVIMIENTOS_SIMULADOS,
   RELOJ_MOVIMIENTOS,
 } from './movimientos.tokens';
-import { marcarDuplicados } from './procesar-movimientos';
+import {
+  marcarDuplicados,
+  separarTransferenciasPropias,
+} from './procesar-movimientos';
 
 @Injectable()
 export class MovimientosSimuladosService {
@@ -45,14 +48,17 @@ export class MovimientosSimuladosService {
         return fecha >= desde && fecha <= ahora;
       })
       .sort((a, b) => b.fecha.localeCompare(a.fecha));
-    const movimientos = marcarDuplicados(movimientosOrdenados);
+    const movimientosMarcados = marcarDuplicados(movimientosOrdenados);
+    const { movimientosConsiderados, transferenciasPropias } =
+      separarTransferenciasPropias(movimientosMarcados);
 
     return {
       cedula: perfil.cedula,
       perfil: perfil.perfil,
       desde: desde.toISOString(),
       hasta: ahora.toISOString(),
-      movimientos,
+      movimientos: movimientosConsiderados,
+      transferenciasPropias,
     };
   }
 
@@ -78,6 +84,9 @@ export class MovimientosSimuladosService {
       categoria: plantilla.categoria,
       descripcion: plantilla.descripcion,
       monto: plantilla.monto,
+      transferencia: plantilla.transferencia
+        ? { ...plantilla.transferencia }
+        : undefined,
       duplicado: false,
       duplicadoDe: null,
     };

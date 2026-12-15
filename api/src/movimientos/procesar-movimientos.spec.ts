@@ -1,5 +1,8 @@
 import type { MovimientoSimulado } from './movimientos-simulados.types';
-import { marcarDuplicados } from './procesar-movimientos';
+import {
+  marcarDuplicados,
+  separarTransferenciasPropias,
+} from './procesar-movimientos';
 
 function movimiento(
   id: string,
@@ -59,6 +62,19 @@ describe('marcarDuplicados', () => {
     });
   });
 
+  it('no confunde los lados ingreso y egreso de una transferencia', () => {
+    // Arrange
+    const ingreso = movimiento('transferencia-ingreso', 'transferencia-100');
+    const egreso = movimiento('transferencia-egreso', 'transferencia-100');
+    egreso.tipo = 'egreso';
+
+    // Act
+    const resultado = marcarDuplicados([ingreso, egreso]);
+
+    // Assert
+    expect(resultado.map((item) => item.duplicado)).toEqual([false, false]);
+  });
+
   it('no infiere duplicados solo por fecha, descripción y monto iguales', () => {
     // Arrange
     const movimientos = [movimiento('mov-1'), movimiento('mov-2')];
@@ -69,5 +85,62 @@ describe('marcarDuplicados', () => {
     // Assert
     expect(resultado.every((item) => !item.duplicado)).toBe(true);
     expect(resultado.map((item) => item.id)).toEqual(['mov-1', 'mov-2']);
+  });
+});
+
+describe('separarTransferenciasPropias', () => {
+  it('separa una transferencia cuando ambos titulares explícitos coinciden', () => {
+    // Arrange
+    const propia = movimiento('transferencia-1');
+    propia.transferencia = {
+      identificacionTitularOrigen: 'cliente-ficticio-1',
+      identificacionTitularDestino: ' CLIENTE-FICTICIO-1 ',
+    };
+    const ingreso = movimiento('ingreso-1');
+
+    // Act
+    const resultado = separarTransferenciasPropias([propia, ingreso]);
+
+    // Assert
+    expect(resultado.movimientosConsiderados).toEqual([ingreso]);
+    expect(resultado.transferenciasPropias).toEqual([propia]);
+  });
+
+  it('conserva transferencias entre titulares distintos', () => {
+    // Arrange
+    const movimientoEntrePersonas = movimiento('transferencia-1');
+    movimientoEntrePersonas.transferencia = {
+      identificacionTitularOrigen: 'cliente-ficticio-1',
+      identificacionTitularDestino: 'cliente-ficticio-2',
+    };
+
+    // Act
+    const resultado = separarTransferenciasPropias([movimientoEntrePersonas]);
+
+    // Assert
+    expect(resultado.movimientosConsiderados).toEqual([
+      movimientoEntrePersonas,
+    ]);
+    expect(resultado.transferenciasPropias).toEqual([]);
+  });
+
+  it('no infiere titularidad propia por la descripción ni con un solo titular', () => {
+    // Arrange
+    const sinMetadatos = movimiento('transferencia-1');
+    sinMetadatos.descripcion = 'Transferencia entre cuentas propias';
+    const incompleta = movimiento('transferencia-2');
+    incompleta.transferencia = {
+      identificacionTitularOrigen: 'cliente-ficticio-1',
+    };
+
+    // Act
+    const resultado = separarTransferenciasPropias([sinMetadatos, incompleta]);
+
+    // Assert
+    expect(resultado.movimientosConsiderados).toEqual([
+      sinMetadatos,
+      incompleta,
+    ]);
+    expect(resultado.transferenciasPropias).toEqual([]);
   });
 });
