@@ -2,7 +2,8 @@ import { leerCentavos, leerPlazo } from './calculoSolicitud.js'
 
 const mensajesRequeridos = {
   cedula: 'Ingresa la cédula.',
-  nombre: 'Ingresa los nombres y apellidos.',
+  nombres: 'Ingresa los nombres.',
+  apellidos: 'Ingresa los apellidos.',
   telefono: 'Ingresa el teléfono.',
   producto: 'Ingresa el producto.',
   precio: 'Ingresa el precio de venta.',
@@ -15,6 +16,7 @@ export function validarSolicitud(valores) {
   for (const [campo, mensaje] of Object.entries(mensajesRequeridos)) {
     if (!valores[campo]?.trim()) errores[campo] = mensaje
   }
+  if (!errores.cedula && !/^\d{10}$/.test(valores.cedula.trim())) errores.cedula = 'Ingresa una cédula de 10 dígitos.'
 
   const precio = leerCentavos(valores.precio)
   const entrada = leerCentavos(valores.entrada)
@@ -24,8 +26,8 @@ export function validarSolicitud(valores) {
   if (!errores.entrada && entrada === null) {
     errores.entrada = 'Ingresa una entrada de cero o más con hasta dos decimales.'
   }
-  if (!errores.precio && !errores.entrada && entrada > precio) {
-    errores.entrada = 'La entrada no puede superar el precio de venta.'
+  if (!errores.precio && !errores.entrada && entrada >= precio) {
+    errores.entrada = 'La entrada debe ser menor que el precio de venta.'
   }
   if (!errores.plazo && leerPlazo(valores.plazo) === null) {
     errores.plazo = 'Ingresa un número entero de meses mayor que cero.'

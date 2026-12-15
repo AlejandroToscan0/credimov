@@ -62,12 +62,12 @@ test('el asesor puede ver los campos del cliente, producto y monto de la solicit
   const html = await renderizar({ ruta: '/solicitudes/nueva', sesion: { rol: 'asesor' } })
 
   assert.ok(html.includes('Nueva solicitud de crédito'))
-  for (const campo of ['cedula', 'nombre', 'telefono', 'producto', 'precio', 'entrada', 'plazo']) {
+  for (const campo of ['cedula', 'nombres', 'apellidos', 'telefono', 'producto', 'precio', 'entrada', 'plazo']) {
     assert.match(html, new RegExp(`<input(?=[^>]*name="${campo}")(?=[^>]*required="")[^>]*>`))
   }
   assert.match(html, /<input(?=[^>]*name="correo")(?=[^>]*type="email")(?![^>]*required="")[^>]*>/)
   assert.ok(html.includes('Cuota referencial sin intereses'))
-  assert.match(html, /<button type="submit" disabled="">Continuar a autorización<\/button>/)
+  assert.match(html, /<button type="submit" disabled="">Registrar solicitud<\/button>/)
 })
 
 test('el responsable que abre la ruta de nueva solicitud no recibe el formulario', async () => {

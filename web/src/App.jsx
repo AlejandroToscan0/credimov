@@ -3,7 +3,7 @@ import MenuRol from './MenuRol.jsx'
 import SolicitudNueva from './SolicitudNueva.jsx'
 import './app.css'
 
-export default function App({ ruta = '/', alIngresar, alSalir, sesion, cuentaBloqueada, mensajeIngreso, enviandoIngreso, alCambiarUsuario }) {
+export default function App({ ruta = '/', alIngresar, alSalir, sesion, cuentaBloqueada, mensajeIngreso, enviandoIngreso, alCambiarUsuario, alRegistrarSolicitud }) {
   if (ruta !== '/') {
     const rol = sesion?.rol
     if (rol !== 'asesor' && rol !== 'responsableCredito') {
@@ -23,7 +23,7 @@ export default function App({ ruta = '/', alIngresar, alSalir, sesion, cuentaBlo
         <h1>CrediMov</h1>
         <MenuRol rol={rol} ruta={ruta} />
         {alSalir && <button type="button" onClick={alSalir}>Cerrar sesión</button>}
-        {rol === 'asesor' && ruta === '/solicitudes/nueva' && <SolicitudNueva />}
+        {rol === 'asesor' && ruta === '/solicitudes/nueva' && <SolicitudNueva alRegistrar={alRegistrarSolicitud} />}
       </main>
     )
   }

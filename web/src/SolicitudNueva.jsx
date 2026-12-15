@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { calcularMontos } from './calculoSolicitud.js'
+import { ErrorSolicitud } from './clienteApi.js'
 import { validarSolicitud } from './validarSolicitud.js'
 import './solicitud.css'
 
@@ -28,9 +29,13 @@ function CampoSolicitud({ nombre, etiqueta, error, opcional = false, ...atributo
   )
 }
 
-export default function SolicitudNueva() {
+export default function SolicitudNueva({ alRegistrar }) {
   const [valores, setValores] = useState({})
   const [visitados, setVisitados] = useState({})
+  const [enviando, setEnviando] = useState(false)
+  const [mensaje, setMensaje] = useState('')
+  const [solicitud, setSolicitud] = useState(null)
+  const envioEnCurso = useRef(false)
   const { monto, cuota } = calcularMontos(valores)
   const errores = validarSolicitud(valores)
 
@@ -49,27 +54,61 @@ export default function SolicitudNueva() {
       nombre,
       value: valores[nombre] ?? '',
       error: visitados[nombre] ? errores[nombre] : undefined,
+      disabled: enviando,
       onChange: cambiarCampo,
       onBlur: visitarCampo,
     }
+  }
+
+  async function enviar(evento) {
+    evento.preventDefault()
+    if (!alRegistrar || envioEnCurso.current || solicitud) return
+    const camposInvalidos = Object.keys(errores)
+    if (camposInvalidos.length) {
+      setVisitados((anteriores) => ({ ...anteriores, ...Object.fromEntries(camposInvalidos.map((campo) => [campo, true])) }))
+      evento.currentTarget.elements.namedItem(camposInvalidos[0])?.focus()
+      return
+    }
+
+    envioEnCurso.current = true
+    setEnviando(true)
+    setMensaje('')
+    try {
+      setSolicitud(await alRegistrar(valores))
+    } catch (error) {
+      setMensaje(error instanceof ErrorSolicitud ? error.message : 'No se pudo confirmar el registro. Verifica la solicitud antes de volver a enviarla.')
+    } finally {
+      envioEnCurso.current = false
+      setEnviando(false)
+    }
+  }
+
+  if (solicitud) {
+    return (
+      <section className="solicitud" aria-labelledby="titulo-solicitud-registrada">
+        <h2 id="titulo-solicitud-registrada" role="status">Solicitud registrada</h2>
+        <a href="/solicitudes/autorizacion">Continuar a autorización</a>
+      </section>
+    )
   }
 
   return (
     <section className="solicitud" aria-labelledby="titulo-solicitud">
       <h2 id="titulo-solicitud">Nueva solicitud de crédito</h2>
 
-      <form onSubmit={(evento) => evento.preventDefault()}>
+      <form onSubmit={enviar} aria-busy={enviando}>
         <fieldset className="solicitud-grupo">
           <legend>Cliente</legend>
-          <CampoSolicitud etiqueta="Cédula" inputMode="numeric" {...datosCampo('cedula')} />
-          <CampoSolicitud etiqueta="Nombres y apellidos" {...datosCampo('nombre')} />
-          <CampoSolicitud etiqueta="Teléfono" type="tel" {...datosCampo('telefono')} />
+          <CampoSolicitud etiqueta="Cédula" inputMode="numeric" maxLength={10} {...datosCampo('cedula')} />
+          <CampoSolicitud etiqueta="Nombres" maxLength={100} {...datosCampo('nombres')} />
+          <CampoSolicitud etiqueta="Apellidos" maxLength={100} {...datosCampo('apellidos')} />
+          <CampoSolicitud etiqueta="Teléfono" type="tel" maxLength={15} {...datosCampo('telefono')} />
           <CampoSolicitud etiqueta="Correo (opcional)" type="email" opcional {...datosCampo('correo')} />
         </fieldset>
 
         <fieldset className="solicitud-grupo">
           <legend>Producto y monto</legend>
-          <CampoSolicitud etiqueta="Producto" {...datosCampo('producto')} />
+          <CampoSolicitud etiqueta="Producto" maxLength={150} {...datosCampo('producto')} />
           <CampoSolicitud etiqueta="Precio de venta (USD)" type="number" min="0.01" step="0.01" {...datosCampo('precio')} />
           <CampoSolicitud etiqueta="Entrada (USD)" type="number" min="0" step="0.01" {...datosCampo('entrada')} />
           <label>
@@ -85,8 +124,9 @@ export default function SolicitudNueva() {
 
         <div className="solicitud-acciones">
           <a href="/solicitudes">Cancelar</a>
-          <button type="submit" disabled>Continuar a autorización</button>
+          <button type="submit" disabled={!alRegistrar || enviando}>{enviando ? 'Guardando…' : 'Registrar solicitud'}</button>
         </div>
+        {mensaje && <p className="solicitud-error" role="alert">{mensaje}</p>}
       </form>
     </section>
   )

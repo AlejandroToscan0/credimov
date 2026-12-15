@@ -1,3 +1,5 @@
+import { leerCentavos, leerPlazo } from './calculoSolicitud.js'
+
 export async function enviarJson(ruta, datos, { token, solicitar = fetch } = {}) {
   const headers = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
@@ -35,4 +37,36 @@ export async function iniciarSesion({ usuario, contrasena }, opciones) {
   }
 
   return { token: cuerpo.token, rol: cuerpo.rol }
+}
+
+export class ErrorSolicitud extends Error {
+  constructor(mensaje, estado) {
+    super(mensaje)
+    this.estado = estado
+  }
+}
+
+export async function registrarSolicitud(valores, opciones) {
+  const correo = valores.correo?.trim()
+  const datos = {
+    cedula: valores.cedula.trim(),
+    nombres: valores.nombres.trim(),
+    apellidos: valores.apellidos.trim(),
+    telefono: valores.telefono.trim(),
+    producto: valores.producto.trim(),
+    precio: leerCentavos(valores.precio) / 100,
+    entrada: leerCentavos(valores.entrada) / 100,
+    plazo: leerPlazo(valores.plazo),
+    ...(correo ? { correo } : {}),
+  }
+
+  const { respuesta, cuerpo } = await enviarJson('/solicitudes', datos, opciones)
+  if (respuesta.status === 401) throw new ErrorSolicitud('Tu sesión venció. Vuelve a ingresar.', 401)
+  if (respuesta.status === 403) throw new ErrorSolicitud('Tu rol no permite registrar solicitudes.', 403)
+  if (respuesta.status === 400) throw new ErrorSolicitud('Revisa los datos de la solicitud y vuelve a intentar.', 400)
+  if (!respuesta.ok || typeof cuerpo?.id !== 'string' || !cuerpo.id) {
+    throw new ErrorSolicitud('No se pudo confirmar el registro. Verifica la solicitud antes de volver a enviarla.', respuesta.status)
+  }
+
+  return { id: cuerpo.id, producto: cuerpo.producto, monto: cuerpo.monto, cuotaReferencial: cuerpo.cuotaReferencial }
 }

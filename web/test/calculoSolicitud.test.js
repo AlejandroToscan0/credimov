@@ -24,7 +24,7 @@ test('muestra el monto cuando aún falta el plazo o no es válido', () => {
 })
 
 test('omite resultados cuando falta un importe o la entrada supera el precio', () => {
-  for (const entrada of ['', '51', '-1', '1.234']) {
+  for (const entrada of ['', '50', '51', '-1', '1.234']) {
     assert.deepEqual(calcularMontos({ precio: '50', entrada, plazo: '2' }), { monto: null, cuota: null })
   }
 })

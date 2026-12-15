@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import App from './App.jsx'
-import { ErrorIngreso, iniciarSesion } from './clienteApi.js'
+import { ErrorIngreso, ErrorSolicitud, iniciarSesion, registrarSolicitud } from './clienteApi.js'
 
 export default function Principal() {
   const [ruta, setRuta] = useState(window.location.pathname)
   const [sesion, setSesion] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [mensaje, setMensaje] = useState('')
+  const [solicitudParaAutorizar, setSolicitudParaAutorizar] = useState(null)
   const [bloqueadoHasta, setBloqueadoHasta] = useState(null)
   const envioEnCurso = useRef(false)
+  const sesionActiva = useRef(null)
 
   useEffect(() => {
     const actualizarRuta = () => setRuta(window.location.pathname)
@@ -48,6 +50,7 @@ export default function Principal() {
     setMensaje('')
     try {
       const nuevaSesion = await iniciarSesion(credenciales)
+      sesionActiva.current = nuevaSesion
       setSesion(nuevaSesion)
       navegar(nuevaSesion.rol === 'asesor' ? '/solicitudes' : '/evaluacion')
     } catch (error) {
@@ -63,8 +66,25 @@ export default function Principal() {
   }
 
   function salir() {
+    sesionActiva.current = null
     setSesion(null)
+    setSolicitudParaAutorizar(null)
     navegar('/ingreso')
+  }
+
+  async function registrar(valores) {
+    const sesionDeEnvio = sesion
+    try {
+      const solicitud = await registrarSolicitud(valores, { token: sesionDeEnvio.token })
+      if (sesionActiva.current === sesionDeEnvio) setSolicitudParaAutorizar(solicitud)
+      return solicitud
+    } catch (error) {
+      if (sesionActiva.current === sesionDeEnvio && error instanceof ErrorSolicitud && error.estado === 401) {
+        salir()
+        setMensaje(error.message)
+      }
+      throw error
+    }
   }
 
   function limpiarAvisoIngreso() {
@@ -83,6 +103,8 @@ export default function Principal() {
         cuentaBloqueada={bloqueadoHasta !== null}
         mensajeIngreso={mensaje}
         alCambiarUsuario={limpiarAvisoIngreso}
+        alRegistrarSolicitud={sesion?.rol === 'asesor' ? registrar : undefined}
+        solicitudParaAutorizar={solicitudParaAutorizar}
       />
     </div>
   )
