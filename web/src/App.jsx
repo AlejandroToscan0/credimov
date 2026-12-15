@@ -2,17 +2,26 @@ import Ingreso from './Ingreso.jsx'
 import MenuRol from './MenuRol.jsx'
 import './app.css'
 
-export default function App({ ruta = '/', alIngresar, sesion, cuentaBloqueada }) {
+export default function App({ ruta = '/', alIngresar, alSalir, sesion, cuentaBloqueada, mensajeIngreso, enviandoIngreso, alCambiarUsuario }) {
   if (ruta !== '/') {
     const rol = sesion?.rol
     if (rol !== 'asesor' && rol !== 'responsableCredito') {
-      return <Ingreso alIngresar={alIngresar} cuentaBloqueada={cuentaBloqueada} />
+      return (
+        <Ingreso
+          alIngresar={alIngresar}
+          cuentaBloqueada={cuentaBloqueada}
+          mensaje={mensajeIngreso}
+          enviando={enviandoIngreso}
+          alCambiarUsuario={alCambiarUsuario}
+        />
+      )
     }
 
     return (
       <main className="contenedor contenido">
         <h1>CrediMov</h1>
         <MenuRol rol={rol} ruta={ruta} />
+        {alSalir && <button type="button" onClick={alSalir}>Cerrar sesión</button>}
       </main>
     )
   }
