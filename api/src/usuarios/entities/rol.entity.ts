@@ -1,0 +1,20 @@
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
+// Nombres de los roles tal como los usa la web
+export const ROL_ASESOR = 'asesor';
+export const ROL_RESPONSABLE = 'responsableCredito';
+
+@Entity('rol')
+export class Rol {
+  @PrimaryGeneratedColumn('uuid', { name: 'id_rol' })
+  id: string;
+
+  @Column({ length: 50, unique: true })
+  nombre: string;
+
+  @Column({ length: 150, nullable: true })
+  descripcion: string | null;
+
+  @Column({ length: 20, default: 'activo' })
+  estado: string;
+}
