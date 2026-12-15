@@ -1,3 +1,4 @@
+import GraficoTresMeses from './GraficoTresMeses.jsx'
 import './resumen.css'
 
 const moneda = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
@@ -25,6 +26,7 @@ export default function ResumenFinanciero({ resumen }) {
           </div>
         ))}
       </dl>
+      <GraficoTresMeses meses={resumen?.meses} />
     </section>
   )
 }

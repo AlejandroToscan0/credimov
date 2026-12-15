@@ -51,3 +51,27 @@ test('distingue un resumen sin datos de un monto de cero', async () => {
   assert.ok(htmlConCero.includes('0,00'))
   assert.ok(!htmlConCero.includes('aria-label="Sin datos"'))
 })
+
+test('muestra los tres meses en orden con una escala común y valores accesibles', async () => {
+  const html = await renderizarResumen('responsableCredito', { ...resumen, meses: [
+    { mes: '2026-12', ingresosRecurrentes: 200, gastosFijos: 100 },
+    { mes: '2026-10', ingresosRecurrentes: 400, gastosFijos: 150 },
+    { mes: '2026-11', ingresosRecurrentes: 300, gastosFijos: null },
+  ] })
+
+  assert.match(html, /height:100%/)
+  assert.match(html, /height:50%/)
+  assert.match(html, /octubre de 2026[\s\S]*noviembre de 2026[\s\S]*diciembre de 2026/)
+  assert.ok(html.includes('Valores mensuales del gráfico'))
+  assert.match(html, /<td>Sin datos<\/td>/)
+})
+
+test('informa que falta cobertura cuando llegan menos de tres meses', async () => {
+  const html = await renderizarResumen('responsableCredito', { ...resumen, meses: [
+    { mes: '2026-11', ingresosRecurrentes: 80, gastosFijos: 0 },
+    { mes: '2026-12', ingresosRecurrentes: null, gastosFijos: 10 },
+  ] })
+
+  assert.ok(html.includes('Hay datos para 2 de los 3 meses.'))
+  assert.match(html, /height:0%/)
+})

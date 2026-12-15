@@ -33,3 +33,97 @@
   font-size: 0.875rem;
   font-weight: 400;
 }
+
+.resumen-grafico {
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 0.5rem;
+  background: var(--superficie);
+}
+
+.resumen-grafico h3 {
+  margin-block: 0 0.75rem;
+  color: var(--azul-credimov);
+}
+
+.grafico-escala {
+  margin-block: 0 0.5rem;
+  font-size: 0.875rem;
+}
+
+.grafico-meses {
+  display: flex;
+  gap: clamp(0.5rem, 3vw, 2rem);
+}
+
+.grafico-mes {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.grafico-barras {
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+  height: 8rem;
+  border-bottom: 1px solid var(--borde);
+}
+
+.grafico-columna {
+  display: flex;
+  align-items: end;
+  width: min(2.5rem, 40%);
+}
+
+.grafico-barra {
+  width: 100%;
+  border-radius: 0.1875rem 0.1875rem 0 0;
+}
+
+.grafico-ingresos {
+  background: var(--azul-credimov);
+}
+
+.grafico-gastos {
+  background: #a56c17;
+}
+
+.grafico-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.grafico-muestra {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-inline-end: 0.25rem;
+  vertical-align: -0.0625rem;
+}
+
+.grafico-tabla {
+  overflow-x: auto;
+}
+
+.grafico-tabla table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.grafico-tabla caption {
+  text-align: start;
+  font-weight: 600;
+}
+
+.grafico-tabla th,
+.grafico-tabla td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--borde);
+  text-align: start;
+}
