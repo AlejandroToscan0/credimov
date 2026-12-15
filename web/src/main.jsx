@@ -1,9 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App.jsx'
+import Principal from './Principal.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App ruta={window.location.pathname} />
+    <Principal />
   </StrictMode>,
 )
