@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import App from './App.jsx'
 import * as api from './clienteApi.js'
+import { MINUTOS_INACTIVIDAD, vigilarInactividad } from './inactividad.js'
 import { inicioDe } from './MenuRol.jsx'
 
 export default function Principal() {
@@ -37,6 +38,11 @@ export default function Principal() {
     setMensaje(aviso)
     navegar('/ingreso')
   }, [navegar])
+
+  useEffect(() => {
+    if (!sesion) return
+    return vigilarInactividad(() => salir(`La sesión se cerró por ${MINUTOS_INACTIVIDAD} minutos sin actividad.`))
+  }, [sesion, salir])
 
   const acciones = useMemo(() => {
     // Agrega el token y, si la API ya no lo acepta, vuelve al ingreso
