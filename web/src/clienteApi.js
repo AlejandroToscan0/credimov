@@ -94,6 +94,13 @@ export const consultarSolicitud = (id, opciones) => llamar(`/solicitudes/${id}`,
 export const renovarEnlace = (id, opciones) =>
   llamar(`/solicitudes/${id}/enlace`, { ...opciones, metodo: 'POST' })
 
+export const listarEvaluaciones = (opciones) => llamar('/evaluaciones', opciones)
+
+export const consultarEvaluacion = (id, opciones) => llamar(`/evaluaciones/${id}`, opciones)
+
+export const verificarQr = (contenido, opciones) =>
+  llamar('/evaluaciones/verificar', { ...opciones, metodo: 'POST', datos: { contenido } })
+
 export const listarCuentas = (opciones) => llamar('/cuentas', opciones)
 
 export function crearCuenta(valores, opciones) {

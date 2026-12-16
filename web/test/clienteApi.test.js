@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  activarCuenta, cambiarEstadoCuenta, crearCuenta, ErrorApi, ErrorIngreso, iniciarSesion, listarCuentas, registrarSolicitud, renovarEnlace,
+  activarCuenta, cambiarEstadoCuenta, crearCuenta, ErrorApi, ErrorIngreso, iniciarSesion, listarCuentas, registrarSolicitud,
+  renovarEnlace, verificarQr,
 } from '../src/clienteApi.js'
 
 // Reemplaza a fetch: guarda lo que se envió y contesta lo que se le diga
@@ -120,4 +121,18 @@ test('muestra el motivo de la API y no los errores internos', async () => {
     // Assert
     await assert.rejects(intento, (error) => error instanceof ErrorApi && esperado.test(error.message))
   }
+})
+
+test('envía el contenido del QR a verificar', async () => {
+  // Arrange
+  const { llamadas, solicitar } = simularApi({})
+  const opciones = { token: 'prueba', solicitar }
+
+  // Act
+  await verificarQr('CREDIMOV|ACRED|x.y', opciones)
+
+  // Assert
+  assert.deepEqual(llamadas.map(({ url, datos }) => [url, datos]), [
+    ['/api/evaluaciones/verificar', { contenido: 'CREDIMOV|ACRED|x.y' }],
+  ])
 })
