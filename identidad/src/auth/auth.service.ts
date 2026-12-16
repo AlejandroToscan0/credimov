@@ -7,6 +7,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
+import { Bitacora, PERMITIDO, RECHAZADO } from '../bitacora/bitacora.entity';
 import { ParametrosService } from '../parametros/parametros.service';
 import { CUENTA_ACTIVA, Usuario } from '../usuarios/entities/usuario.entity';
 import { LoginDto } from './dto/login.dto';
@@ -24,6 +25,8 @@ export class AuthService {
     private readonly usuarios: Repository<Usuario>,
     private readonly jwt: JwtService,
     private readonly parametros: ParametrosService,
+    @InjectRepository(Bitacora)
+    private readonly bitacora: Repository<Bitacora>,
   ) {}
 
   async ingresar(datos: LoginDto, ahora = new Date()): Promise<RespuestaLogin> {
@@ -34,10 +37,16 @@ export class AuthService {
 
     // El mismo mensaje para usuario y clave, así no se sabe cuál falló
     if (!usuario || usuario.estado !== CUENTA_ACTIVA) {
+      await this.anotar(
+        usuario,
+        RECHAZADO,
+        usuario ? 'Cuenta sin activar o deshabilitada' : 'Usuario desconocido',
+      );
       throw new UnauthorizedException('Usuario o contraseña incorrectos');
     }
 
     if (usuario.bloqueadoHasta && usuario.bloqueadoHasta > ahora) {
+      await this.anotar(usuario, RECHAZADO, 'Cuenta bloqueada');
       throw new ForbiddenException({
         mensaje: 'Cuenta bloqueada por intentos fallidos',
         bloqueadoHasta: usuario.bloqueadoHasta,
@@ -50,6 +59,7 @@ export class AuthService {
     );
     if (!claveCorrecta) {
       await this.registrarIntentoFallido(usuario, ahora);
+      await this.anotar(usuario, RECHAZADO, 'Clave incorrecta');
       throw new UnauthorizedException('Usuario o contraseña incorrectos');
     }
 
@@ -69,7 +79,22 @@ export class AuthService {
       roles,
     });
 
+    await this.anotar(usuario, PERMITIDO);
     return { token, rol: roles[0] ?? null, roles };
+  }
+
+  // Lo que se escribió en el usuario no se guarda: a veces la gente pone ahí su clave
+  private async anotar(
+    usuario: Usuario | null,
+    resultado: string,
+    detalle: string | null = null,
+  ) {
+    await this.bitacora.insert({
+      idUsuario: usuario?.id ?? null,
+      accion: 'ingresar',
+      resultado,
+      detalle,
+    });
   }
 
   // Al llegar al máximo de intentos la cuenta se bloquea por los minutos de parametro
