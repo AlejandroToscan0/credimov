@@ -53,9 +53,13 @@ describe('ClienteService', () => {
     venceEn: new Date('2026-12-16T18:00:00Z'),
   };
 
+  function responderCon(filas: { autorizacion: unknown }) {
+    manager.findOne.mockResolvedValue(filas.autorizacion);
+  }
+
   beforeEach(async () => {
     jest.clearAllMocks();
-    manager.findOne.mockResolvedValue(pendiente);
+    responderCon({ autorizacion: pendiente });
     const modulo: TestingModule = await Test.createTestingModule({
       providers: [
         ClienteService,
@@ -145,7 +149,7 @@ describe('ClienteService', () => {
       ['venció', { ...pendiente, venceEn: ahora }, 'El enlace venció'],
     ])('rechaza el enlace que %s', async (_caso, autorizacion, mensaje) => {
       // Arrange
-      manager.findOne.mockResolvedValue(autorizacion);
+      responderCon({ autorizacion });
 
       // Act
       const respuesta = servicio.responder('token', true, ahora);
@@ -168,11 +172,13 @@ describe('ClienteService', () => {
 
     it('vuelve a mostrar el mismo QR si el cliente abre otra vez la app', async () => {
       // Arrange
-      manager.findOne.mockResolvedValue({
-        id: 'a-1',
-        estado: 'autorizada',
-        venceEn,
-        solicitud,
+      responderCon({
+        autorizacion: {
+          id: 'a-1',
+          estado: 'autorizada',
+          venceEn,
+          solicitud,
+        },
       });
       manager.findOneBy.mockResolvedValue(acreditacion);
 
@@ -186,11 +192,13 @@ describe('ClienteService', () => {
 
     it('no muestra el QR cuando la autorización venció', async () => {
       // Arrange
-      manager.findOne.mockResolvedValue({
-        id: 'a-1',
-        estado: 'autorizada',
-        venceEn: ahora,
-        solicitud,
+      responderCon({
+        autorizacion: {
+          id: 'a-1',
+          estado: 'autorizada',
+          venceEn: ahora,
+          solicitud,
+        },
       });
       manager.findOneBy.mockResolvedValue(acreditacion);
 
@@ -204,7 +212,7 @@ describe('ClienteService', () => {
 
     it('responde que el enlace no es válido si no lo encuentra', async () => {
       // Arrange
-      manager.findOne.mockResolvedValue(null);
+      responderCon({ autorizacion: null });
 
       // Act
       const consulta = servicio.consultar('token', ahora);

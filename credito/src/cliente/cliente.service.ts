@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { Bitacora } from '../bitacora/bitacora.entity';
+import { Bitacora, PERMITIDO } from '../bitacora/bitacora.entity';
 import { CifradoService } from '../comun/cifrado.service';
 import {
   armarContenido,
@@ -14,11 +14,9 @@ import {
 import { EmisorService } from '../emisor/emisor.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import { Solicitud } from '../solicitudes/entities/solicitud.entity';
-import { AUTORIZACION, SOLICITUD } from '../solicitudes/estados';
-import {
-  Acreditacion,
-  ACREDITACION_EMITIDA,
-} from './entities/acreditacion.entity';
+import { ACREDITACION, AUTORIZACION, SOLICITUD } from '../solicitudes/estados';
+import { haVencido } from './cierre';
+import { Acreditacion } from './entities/acreditacion.entity';
 import { Autorizacion } from './entities/autorizacion.entity';
 import { resumirToken } from './enlace';
 import { TEXTO_AUTORIZACION } from './texto-autorizacion';
@@ -49,7 +47,11 @@ export class ClienteService {
     if (!autorizacion) throw new NotFoundException('El enlace no es válido');
 
     const { solicitud } = autorizacion;
-    const vencida = haVencido(autorizacion, ahora);
+    // Una que ya se cerró o se retiró no pasa a vencida
+    const vencida =
+      (autorizacion.estado === AUTORIZACION.PENDIENTE ||
+        autorizacion.estado === AUTORIZACION.AUTORIZADA) &&
+      haVencido(autorizacion, ahora);
     return {
       solicitud: {
         numero: solicitud.numero,
@@ -82,13 +84,7 @@ export class ClienteService {
     ahora = new Date(),
   ): Promise<RespuestaAutorizacion> {
     return this.db.transaction(async (manager) => {
-      // La fila queda bloqueada hasta terminar: si el cliente toca dos veces el
-      // botón, la segunda petición espera y encuentra la respuesta ya guardada.
-      const autorizacion = await manager.findOne(Autorizacion, {
-        where: { enlaceHash: resumirToken(token) },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!autorizacion) throw new NotFoundException('El enlace no es válido');
+      const autorizacion = await this.bloquear(manager, token);
       if (autorizacion.estado !== AUTORIZACION.PENDIENTE) {
         throw new ConflictException('Esta solicitud ya tiene una respuesta');
       }
@@ -103,6 +99,17 @@ export class ClienteService {
         ? this.autorizar(manager, autorizacion, solicitud, ahora)
         : this.negar(manager, autorizacion, solicitud, ahora);
     });
+  }
+
+  // La fila queda bloqueada hasta terminar: si el cliente toca dos veces el
+  // botón, la segunda petición espera y encuentra la respuesta ya guardada.
+  private async bloquear(manager: EntityManager, token: string) {
+    const autorizacion = await manager.findOne(Autorizacion, {
+      where: { enlaceHash: resumirToken(token) },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!autorizacion) throw new NotFoundException('El enlace no es válido');
+    return autorizacion;
   }
 
   private async negar(
@@ -121,7 +128,7 @@ export class ClienteService {
       { id: solicitud.id },
       { estado: SOLICITUD.SIN_AUTORIZACION },
     );
-    await this.anotar(manager, solicitud.id, 'autorizar', 'negada');
+    await this.anotar(manager, solicitud.id, 'no_autorizar');
     return { estado: SOLICITUD.SIN_AUTORIZACION };
   }
 
@@ -149,7 +156,7 @@ export class ClienteService {
       { id: autorizacion.id },
       { estado: AUTORIZACION.AUTORIZADA, fechaRespuesta: ahora, venceEn },
     );
-    await this.anotar(manager, solicitud.id, 'autorizar', 'autorizada');
+    await this.anotar(manager, solicitud.id, 'autorizar');
 
     if (respuesta.resultado === 'revision') {
       await manager.update(
@@ -157,12 +164,7 @@ export class ClienteService {
         { id: solicitud.id },
         { estado: SOLICITUD.EN_REVISION, motivoRevision: respuesta.motivo },
       );
-      await this.anotar(
-        manager,
-        solicitud.id,
-        'pedir_acreditacion',
-        'revision',
-      );
+      await this.anotar(manager, solicitud.id, 'enviar_a_revision');
       return { estado: SOLICITUD.EN_REVISION, motivo: respuesta.motivo };
     }
 
@@ -173,7 +175,7 @@ export class ClienteService {
       cuotaMaximaCifrada: this.cifrado.cifrar(datos.cuotaMaxima.toFixed(2)),
       mesesEvaluados: datos.mesesEvaluados,
       firma,
-      estado: ACREDITACION_EMITIDA,
+      estado: ACREDITACION.VIGENTE,
       fechaEmision: ahora,
       venceEn,
     });
@@ -182,7 +184,7 @@ export class ClienteService {
       { id: solicitud.id },
       { estado: SOLICITUD.AUTORIZADA },
     );
-    await this.anotar(manager, solicitud.id, 'pedir_acreditacion', 'emitida');
+    await this.anotar(manager, solicitud.id, 'emitir_acreditacion');
     return {
       estado: SOLICITUD.AUTORIZADA,
       contenidoQr: armarContenido(datos, firma),
@@ -190,11 +192,12 @@ export class ClienteService {
     };
   }
 
-  // Vuelve a armar el QR con lo guardado, por si el cliente cerró la app
+  // Vuelve a armar el QR con lo guardado, por si el cliente cerró la app.
+  // Cuando el almacén lo lee deja de mostrarse, porque ya no sirve.
   private async contenidoQr(idAutorizacion: string, numeroSolicitud: string) {
     const acreditacion = await this.db.manager.findOneBy(Acreditacion, {
       idAutorizacion,
-      estado: ACREDITACION_EMITIDA,
+      estado: ACREDITACION.VIGENTE,
     });
     if (!acreditacion?.cuotaMaximaCifrada) return null;
 
@@ -214,18 +217,13 @@ export class ClienteService {
     manager: EntityManager,
     idSolicitud: string,
     accion: string,
-    resultado: string,
   ) {
     await manager.insert(Bitacora, {
       idUsuario: null,
       idSolicitud,
       accion,
-      resultado,
+      resultado: PERMITIDO,
       detalle: 'Cliente, desde su enlace',
     });
   }
-}
-
-function haVencido(autorizacion: Autorizacion, ahora: Date): boolean {
-  return autorizacion.venceEn !== null && autorizacion.venceEn <= ahora;
 }

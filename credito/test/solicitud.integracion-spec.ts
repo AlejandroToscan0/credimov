@@ -312,12 +312,12 @@ describe('Solicitud y autorización con PostgreSQL', () => {
       filas.map(({ accion, resultado }) => `${accion}:${resultado}`),
     );
     expect([...pasos].sort()).toEqual([
-      'autorizar:autorizada',
-      'autorizar:negada',
-      'pedir_acreditacion:emitida',
-      'pedir_acreditacion:revision',
-      'registrar_solicitud:ok',
-      'renovar_enlace:ok',
+      'autorizar:permitido',
+      'emitir_acreditacion:permitido',
+      'enviar_a_revision:permitido',
+      'no_autorizar:permitido',
+      'registrar_solicitud:permitido',
+      'renovar_enlace:permitido',
     ]);
     expect(JSON.stringify(filas)).not.toContain('272');
   });

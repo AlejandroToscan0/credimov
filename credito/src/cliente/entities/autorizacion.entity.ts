@@ -41,4 +41,7 @@ export class Autorizacion {
   // Antes de responder es el límite del enlace; después, el de la autorización
   @Column({ name: 'vence_en', type: 'timestamp', nullable: true })
   venceEn: Date | null;
+
+  @Column({ name: 'fecha_revocacion', type: 'timestamp', nullable: true })
+  fechaRevocacion: Date | null;
 }

@@ -28,7 +28,7 @@ describe('SolicitudesService', () => {
   const manager = {
     query: jest.fn(() => Promise.resolve([{ numero: '12' }])),
     findOneBy: jest.fn(),
-    findOneOrFail: jest.fn(),
+    findOne: jest.fn(),
     existsBy: jest.fn(),
     create: jest.fn((_entidad: unknown, valores: object) => valores),
     save: jest.fn((valores: object) =>
@@ -38,6 +38,7 @@ describe('SolicitudesService', () => {
     update: jest.fn(),
   };
   const db = {
+    manager,
     transaction: jest.fn((trabajo: (m: typeof manager) => unknown) =>
       Promise.resolve(trabajo(manager)),
     ),
@@ -186,7 +187,7 @@ describe('SolicitudesService', () => {
     it('da otras 24 horas si el cliente todavía no respondió', async () => {
       // Arrange
       solicitudes.findOneBy.mockResolvedValue({ id: 's-1', fechaCierre: null });
-      manager.findOneOrFail.mockResolvedValue({
+      manager.findOne.mockResolvedValue({
         id: 'a-1',
         estado: 'pendiente',
       });
@@ -207,38 +208,20 @@ describe('SolicitudesService', () => {
       );
     });
 
-    it('no alarga una autorización que ya fue dada', async () => {
-      // Arrange
-      solicitudes.findOneBy.mockResolvedValue({ id: 's-1', fechaCierre: null });
-      manager.findOneOrFail.mockResolvedValue({
-        id: 'a-1',
-        estado: 'autorizada',
-      });
+    it.each(['autorizada', 'negada', 'cerrada'])(
+      'no crea otro enlace si la autorización está %s',
+      async (estado) => {
+        // Arrange
+        solicitudes.findOneBy.mockResolvedValue({ id: 's-1' });
+        manager.findOne.mockResolvedValue({ id: 'a-1', estado });
 
-      // Act
-      await servicio.renovarEnlace('s-1', 'asesor-1', ahora);
+        // Act
+        const renovacion = servicio.renovarEnlace('s-1', 'asesor-1', ahora);
 
-      // Assert
-      const [, , cambios] = manager.update.mock.calls[0] as [
-        unknown,
-        unknown,
-        object,
-      ];
-      expect(Object.keys(cambios)).toEqual(['enlaceHash']);
-    });
-
-    it('no renueva el enlace de una solicitud cerrada', async () => {
-      // Arrange
-      solicitudes.findOneBy.mockResolvedValue({
-        id: 's-1',
-        fechaCierre: ahora,
-      });
-
-      // Act
-      const renovacion = servicio.renovarEnlace('s-1', 'asesor-1', ahora);
-
-      // Assert
-      await expect(renovacion).rejects.toThrow('ya está cerrada');
-    });
+        // Assert
+        await expect(renovacion).rejects.toThrow('El cliente ya respondió');
+        expect(manager.update).not.toHaveBeenCalled();
+      },
+    );
   });
 });

@@ -1,7 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
-export const ACREDITACION_EMITIDA = 'emitida';
-
 @Entity('acreditacion')
 export class Acreditacion {
   @PrimaryGeneratedColumn('uuid', { name: 'id_acreditacion' })
@@ -36,4 +34,8 @@ export class Acreditacion {
 
   @Column({ name: 'vence_en', type: 'timestamp' })
   venceEn: Date;
+
+  // Cuándo el almacén leyó el QR. Solo se puede leer una vez.
+  @Column({ name: 'fecha_uso', type: 'timestamp', nullable: true })
+  fechaUso: Date | null;
 }
