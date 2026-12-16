@@ -54,6 +54,10 @@ services:
       CIFRADO_CLAVE: ${CIFRADO_CLAVE}
       EMISOR_URL: http://emisor:3003
       EMISOR_CLAVE_SERVICIO: ${EMISOR_CLAVE_SERVICIO}
+      EMISOR_CLAVE_PUBLICA: /claves/emisor_publica.pem
+    volumes:
+      # Con la pública solo se puede comprobar la firma del QR
+      - ./claves/emisor_publica.pem:/claves/emisor_publica.pem:ro
     ports:
       - "3002:3002"
     depends_on:
