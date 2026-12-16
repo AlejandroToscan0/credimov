@@ -94,6 +94,12 @@ export const consultarSolicitud = (id, opciones) => llamar(`/solicitudes/${id}`,
 export const renovarEnlace = (id, opciones) =>
   llamar(`/solicitudes/${id}/enlace`, { ...opciones, metodo: 'POST' })
 
+export const registrarVenta = (id, datos, opciones) =>
+  llamar(`/solicitudes/${id}/venta`, { ...opciones, metodo: 'POST', datos })
+
+export const registrarDesistimiento = (id, opciones) =>
+  llamar(`/solicitudes/${id}/desistimiento`, { ...opciones, metodo: 'POST' })
+
 export const listarEvaluaciones = (opciones) => llamar('/evaluaciones', opciones)
 
 export const consultarEvaluacion = (id, opciones) => llamar(`/evaluaciones/${id}`, opciones)

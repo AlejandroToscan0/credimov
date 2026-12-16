@@ -1,15 +1,29 @@
 import { useEffect, useState } from 'react'
+import CierreSolicitud from './CierreSolicitud.jsx'
 import CodigoQr from './CodigoQr.jsx'
 import { nombreEstado } from './estados.js'
 import { moneda } from './moneda.js'
+import PropuestaLeida from './PropuestaLeida.jsx'
 
 const PENDIENTE = 'pendiente_autorizacion'
 const CADA_MS = 3000
 
 const explicaciones = {
-  autorizada: 'El cliente autorizó y ya tiene su QR de acreditación en el celular.',
+  autorizada: 'El cliente autorizó y ya tiene su QR en el celular. El responsable de crédito lo lee y registra la propuesta.',
+  con_propuesta: 'El responsable de crédito ya registró su propuesta.',
+  venta_credito: 'La venta a crédito quedó registrada.',
+  pago_habitual: 'La venta quedó registrada con pago habitual.',
+  desistida: 'El cliente desistió de la compra.',
   sin_autorizacion: 'El cliente no autorizó la revisión. Puede pagar con las formas habituales.',
   en_revision: 'Los datos no alcanzan para evaluar. No es un crédito negado y el cliente puede pagar con las formas habituales.',
+}
+
+const CERRADAS = ['venta_credito', 'pago_habitual', 'desistida']
+
+// Falta algo del cliente o del responsable, así que se vuelve a preguntar
+export function estaEsperando({ estado, propuesta }) {
+  if (estado === PENDIENTE || estado === 'autorizada') return true
+  return estado === 'con_propuesta' && propuesta?.tipo !== 'no_recomendado' && !propuesta?.decision
 }
 
 export function ResumenSolicitud({ solicitud }) {
@@ -23,13 +37,15 @@ export function ResumenSolicitud({ solicitud }) {
   )
 }
 
-export default function DetalleSolicitud({ id, enlaceInicial = '', alConsultar, alRenovarEnlace }) {
+export default function DetalleSolicitud({ id, enlaceInicial = '', alConsultar, alRenovarEnlace, alVender, alDesistir }) {
   const [solicitud, setSolicitud] = useState(null)
   const [enlace, setEnlace] = useState(enlaceInicial)
   const [error, setError] = useState('')
   const [renovando, setRenovando] = useState(false)
 
-  // Mientras el cliente no responde se vuelve a preguntar cada 3 segundos
+  const [vuelta, setVuelta] = useState(0)
+
+  // RF-10: se pregunta cada 3 segundos, así el asesor ve la propuesta sin recargar
   useEffect(() => {
     let vigente = true
     let temporizador
@@ -40,7 +56,7 @@ export default function DetalleSolicitud({ id, enlaceInicial = '', alConsultar, 
         if (!vigente) return
         setSolicitud(actual)
         setError('')
-        if (actual.estado === PENDIENTE) temporizador = setTimeout(consultar, CADA_MS)
+        if (estaEsperando(actual)) temporizador = setTimeout(consultar, CADA_MS)
       } catch (fallo) {
         if (!vigente) return
         setError(fallo.message)
@@ -53,7 +69,13 @@ export default function DetalleSolicitud({ id, enlaceInicial = '', alConsultar, 
       vigente = false
       clearTimeout(temporizador)
     }
-  }, [id, alConsultar])
+  }, [id, alConsultar, vuelta])
+
+  // Después de cerrar se consulta otra vez para mostrar el estado final
+  const cerrar = (accion) => async (...datos) => {
+    await accion(id, ...datos)
+    setVuelta((anterior) => anterior + 1)
+  }
 
   async function renovar() {
     setRenovando(true)
@@ -78,8 +100,9 @@ export default function DetalleSolicitud({ id, enlaceInicial = '', alConsultar, 
           <ResumenSolicitud solicitud={solicitud} />
           {solicitud.estado !== PENDIENTE && <p>{explicaciones[solicitud.estado]}</p>}
           {solicitud.motivoRevision && <p>Motivo: {solicitud.motivoRevision}.</p>}
+          {solicitud.propuesta && <PropuestaLeida propuesta={solicitud.propuesta} />}
 
-          <div className="enlace-cliente">
+          {solicitud.estado === PENDIENTE && <div className="enlace-cliente">
             <h3>Enlace del cliente</h3>
             {enlace ? (
               <>
@@ -93,7 +116,11 @@ export default function DetalleSolicitud({ id, enlaceInicial = '', alConsultar, 
               {renovando ? 'Creando…' : 'Crear otro enlace'}
             </button>
             <p className="nota">Al crear otro, el anterior deja de funcionar.</p>
-          </div>
+          </div>}
+
+          {!estaEsperando(solicitud) && !CERRADAS.includes(solicitud.estado) && (
+            <CierreSolicitud propuesta={solicitud.propuesta} alVender={cerrar(alVender)} alDesistir={cerrar(alDesistir)} />
+          )}
         </>
       )}
       <p><a href="/solicitudes">Volver a mis solicitudes</a></p>

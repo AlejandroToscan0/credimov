@@ -7,7 +7,9 @@ import { createServer } from 'vite'
 let vite
 let App
 let ResumenSolicitud
+let estaEsperando
 let FormularioPropuesta
+let CierreSolicitud
 
 before(async () => {
   vite = await createServer({
@@ -15,8 +17,9 @@ before(async () => {
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   })
   App = (await vite.ssrLoadModule('/src/App.jsx')).default
-  ResumenSolicitud = (await vite.ssrLoadModule('/src/DetalleSolicitud.jsx')).ResumenSolicitud
+  ;({ ResumenSolicitud, estaEsperando } = await vite.ssrLoadModule('/src/DetalleSolicitud.jsx'))
   FormularioPropuesta = (await vite.ssrLoadModule('/src/FormularioPropuesta.jsx')).default
+  CierreSolicitud = (await vite.ssrLoadModule('/src/CierreSolicitud.jsx')).default
 })
 
 after(() => vite.close())
@@ -146,4 +149,26 @@ test('avisa si la cuota propuesta pasa la máxima', () => {
 
   // Assert
   assert.ok(html.includes('La cuota pasa la máxima de'))
+})
+
+test('la venta es a crédito solo si el cliente aceptó', () => {
+  // Act
+  const aceptada = renderToStaticMarkup(createElement(CierreSolicitud, { propuesta: { decision: 'aceptada', diferencia: 0 } }))
+  const rechazada = renderToStaticMarkup(createElement(CierreSolicitud, { propuesta: { decision: 'rechazada', diferencia: 250 } }))
+
+  // Assert
+  assert.ok(aceptada.includes('Registrar venta a crédito') && !aceptada.includes('Forma de pago'))
+  assert.ok(rechazada.includes('Registrar venta con pago habitual') && rechazada.includes('Transferencia'))
+})
+
+test('deja de preguntar cuando ya no falta la respuesta de nadie', () => {
+  // Arrange
+  const conPropuesta = (propuesta) => ({ estado: 'con_propuesta', propuesta })
+
+  // Act y Assert
+  assert.ok(estaEsperando({ estado: 'autorizada' }))
+  assert.ok(estaEsperando(conPropuesta({ tipo: 'parcial', decision: null })))
+  assert.ok(!estaEsperando(conPropuesta({ tipo: 'parcial', decision: 'aceptada' })))
+  assert.ok(!estaEsperando(conPropuesta({ tipo: 'no_recomendado', decision: null })))
+  assert.ok(!estaEsperando({ estado: 'en_revision' }))
 })

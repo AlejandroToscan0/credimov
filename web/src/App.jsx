@@ -26,6 +26,8 @@ function Pantalla({ rol, ruta, acciones, enlaceReciente }) {
           enlaceInicial={enlaceReciente?.id === id ? enlaceReciente.enlaceCliente : ''}
           alConsultar={acciones.consultarSolicitud}
           alRenovarEnlace={acciones.renovarEnlace}
+          alVender={acciones.registrarVenta}
+          alDesistir={acciones.registrarDesistimiento}
         />
       )
     }

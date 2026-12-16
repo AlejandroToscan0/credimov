@@ -7,6 +7,12 @@ export const TIPOS = [
   { valor: 'no_recomendado', nombre: 'Crédito no recomendado' },
 ]
 
+export const FORMAS_PAGO = [
+  { valor: 'efectivo', nombre: 'Efectivo' },
+  { valor: 'tarjeta', nombre: 'Tarjeta' },
+  { valor: 'transferencia', nombre: 'Transferencia' },
+]
+
 export const MOTIVO_MINIMO = 15
 
 export const nombreTipo = (tipo) => TIPOS.find(({ valor }) => valor === tipo)?.nombre ?? tipo

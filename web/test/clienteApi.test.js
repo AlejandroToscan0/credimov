@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   activarCuenta, cambiarEstadoCuenta, crearCuenta, ErrorApi, ErrorIngreso, iniciarSesion, listarCuentas, registrarPropuesta, registrarSolicitud,
-  renovarEnlace, verificarQr,
+  registrarVenta, renovarEnlace, verificarQr,
 } from '../src/clienteApi.js'
 
 // Reemplaza a fetch: guarda lo que se envió y contesta lo que se le diga
@@ -123,7 +123,7 @@ test('muestra el motivo de la API y no los errores internos', async () => {
   }
 })
 
-test('envía el QR y la propuesta con los datos que pide la API', async () => {
+test('envía el QR, la propuesta y la venta con los datos que pide la API', async () => {
   // Arrange
   const { llamadas, solicitar } = simularApi({})
   const opciones = { token: 'prueba', solicitar }
@@ -132,11 +132,13 @@ test('envía el QR y la propuesta con los datos que pide la API', async () => {
   await verificarQr('CREDIMOV|ACRED|x.y', opciones)
   await registrarPropuesta('s-1', { tipo: 'parcial', monto: '950.50', plazo: '12', motivo: ' Alcanza la cuota ' }, opciones)
   await registrarPropuesta('s-1', { tipo: 'no_recomendado', monto: '950', plazo: '12', motivo: 'No alcanza' }, opciones)
+  await registrarVenta('s-1', { tipo: 'credito', formaPago: 'efectivo' }, opciones)
 
   // Assert
   assert.deepEqual(llamadas.map(({ url, datos }) => [url, datos]), [
     ['/api/evaluaciones/verificar', { contenido: 'CREDIMOV|ACRED|x.y' }],
     ['/api/evaluaciones/s-1/propuestas', { tipo: 'parcial', motivo: 'Alcanza la cuota', monto: 950.5, plazo: 12 }],
     ['/api/evaluaciones/s-1/propuestas', { tipo: 'no_recomendado', motivo: 'No alcanza' }],
+    ['/api/solicitudes/s-1/venta', { tipo: 'credito', formaPago: 'efectivo' }],
   ])
 })

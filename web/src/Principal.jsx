@@ -61,6 +61,8 @@ export default function Principal() {
     return {
       listarSolicitudes: conSesion(api.listarSolicitudes),
       consultarSolicitud: conSesion(api.consultarSolicitud),
+      registrarVenta: conSesion(api.registrarVenta),
+      registrarDesistimiento: conSesion(api.registrarDesistimiento),
       listarEvaluaciones: conSesion(api.listarEvaluaciones),
       consultarEvaluacion: conSesion(api.consultarEvaluacion),
       registrarPropuesta: conSesion(api.registrarPropuesta),
