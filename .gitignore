@@ -9,6 +9,9 @@ coverage/
 .env.*
 !.env.example
 
+# claves del emisor (npm run claves en emisor/)
+claves/
+
 # sistema y editores
 .DS_Store
 *.log

@@ -1,4 +1,5 @@
-# Levanta PostgreSQL 17 y la API. Las claves se leen del .env (copiar de .env.example)
+# Levanta PostgreSQL 17, Mailpit y los servicios. Las claves se leen del .env
+# (node scripts/preparar-entorno.mjs lo crea con valores propios)
 services:
   db:
     image: postgres:17-alpine
@@ -17,6 +18,49 @@ services:
       interval: 5s
       retries: 10
 
+  # Recibe los correos de prueba. Se leen en http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  identidad:
+    build: ./identidad
+    environment:
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      OTP_PEPPER: ${OTP_PEPPER}
+      SMTP_HOST: mailpit
+      ADMIN_USERNAME: ${ADMIN_USERNAME}
+      ADMIN_CLAVE: ${ADMIN_CLAVE}
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  credito:
+    build: ./credito
+    environment:
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      CIFRADO_CLAVE: ${CIFRADO_CLAVE}
+      EMISOR_URL: http://emisor:3003
+      EMISOR_CLAVE_SERVICIO: ${EMISOR_CLAVE_SERVICIO}
+    ports:
+      - "3002:3002"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # API anterior. Se quita cuando la web use solo los servicios nuevos.
   api:
     build: ./api
     environment:

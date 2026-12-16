@@ -9,15 +9,20 @@ Aplicación web para evaluar crédito comercial en un almacén usando un resumen
 - Shirley Otuna — Product Owner y desarrolladora.
 - Jossue Toscano — Scrum Master y desarrollador.
 
-## Estructura prevista
+## Estructura
 
 | Carpeta | Contenido |
 | --- | --- |
-| `api/` | API con NestJS y TypeORM, con pruebas en Jest. |
+| `identidad/` | Microservicio de cuentas, ingreso y roles (puerto 3001). |
+| `credito/` | Microservicio de solicitudes y autorización del cliente (puerto 3002). |
+| `api/` | API anterior. Se quita cuando la web use solo los servicios nuevos. |
 | `web/` | Aplicación web con React y Vite. |
-| `db/` | Script de inicio para PostgreSQL 17 y datos de prueba. |
-| `docs/` | Prototipo, requisitos, diagramas y notas de los sprints. |
-| `.github/` | Configuración de GitHub Actions y plantillas de issues y pull requests. |
+| `db/` | Script de inicio para PostgreSQL 17. |
+| `scripts/` | Crea el `.env` con claves propias. |
+| `docs/` | Cambios del modelo de datos y notas de los sprints. |
+| `.github/` | GitHub Actions y plantillas de issues y pull requests. |
+
+Los dos servicios usan el mismo PostgreSQL porque en el DER `solicitud` apunta a `usuario`. `identidad` escribe en las tablas de cuentas y `credito` en las del proceso de crédito. Comparten `persona` y `bitacora`.
 
 ## Ramas
 
@@ -25,63 +30,66 @@ Aplicación web para evaluar crédito comercial en un almacén usando un resumen
 - `pruebas`: valida la integración con PostgreSQL antes del cierre del sprint.
 - `master`: conserva las versiones estables del proyecto.
 
-## Levantar la API y PostgreSQL con Docker
+## Levantar el proyecto
 
-Estos pasos requieren Docker Desktop o Docker Engine con Docker Compose v2 o posterior. La imagen instala Node.js para la API y Compose inicia PostgreSQL en su propio contenedor.
+Hace falta Docker con Compose v2 y Node.js 22.
 
-Para seguirlos desde `desarrollo`, esa rama debe contener `docker-compose.yml` y `.env.example` de las tareas 5 y 1 del plan.
-
-1. Desde la raíz del repositorio, copia el archivo de ejemplo:
+1. Crear el `.env`. El script pone claves al azar y no toca las que ya existan:
 
    ```bash
-   cp .env.example .env
+   node scripts/preparar-entorno.mjs
    ```
 
-   En PowerShell usa:
+   Ahí quedan `ADMIN_USERNAME` y `ADMIN_CLAVE`, los datos para entrar la primera vez. Si quieres otra clave, cámbiala antes del paso 2 (mínimo 10 caracteres).
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-2. Abre `.env` y cambia los valores de `POSTGRES_PASSWORD` y `JWT_SECRET`. También puedes ajustar `POSTGRES_DB`, `POSTGRES_USER` y `PORT`. No subas el archivo `.env` al repositorio.
-
-3. Valida la configuración sin mostrar los valores y levanta los contenedores:
+2. Levantar los contenedores:
 
    ```bash
-   docker compose config --quiet
    docker compose up -d --build
    docker compose ps
    ```
 
-   Docker Compose inicia PostgreSQL 17, espera a que acepte conexiones y después inicia la API. El puerto predeterminado de la API es `3000`.
+   `db/init.sql` solo corre la primera vez. Si ya tenías la base de una versión anterior hay que crearla otra vez, y eso borra sus datos: `docker compose down -v`.
 
-4. Comprueba que la API responde:
-
-   ```bash
-   curl http://localhost:3000/health
-   ```
-
-   La respuesta esperada es:
-
-   ```json
-   {"estado":"ok"}
-   ```
-
-   En PowerShell también puedes usar:
-
-   ```powershell
-   Invoke-RestMethod http://localhost:3000/health
-   ```
-
-   Si cambiaste `PORT`, usa ese puerto en la URL.
-
-5. Para revisar la salida de la API o detener el entorno:
+3. Comprobar que responden:
 
    ```bash
-   docker compose logs api
-   docker compose down
+   curl http://localhost:3001/health
+   curl http://localhost:3002/health
    ```
 
-`docker compose down` conserva el volumen de PostgreSQL.
+   Los dos contestan `{"estado":"ok"}`. Los correos de prueba se ven en http://localhost:8025.
 
-Por ahora, `/health` confirma que el proceso HTTP de la API está activo. La carga del esquema y de los datos ficticios desde `db/init.sql` corresponde a la tarea 8 del plan. Este Compose inicia la API y PostgreSQL.
+Para ver la salida de un servicio: `docker compose logs identidad`. Para detener todo sin borrar los datos: `docker compose down`.
+
+## Rutas
+
+| Ruta | Quién | Qué hace |
+| --- | --- | --- |
+| `POST /auth/login` (3001) | Todos | Devuelve el token y el rol |
+| `GET /cuentas`, `POST /cuentas` (3001) | Administrador | Lista y crea cuentas. La nueva queda pendiente y llega un código al correo |
+| `PATCH /cuentas/:id/estado` (3001) | Administrador | Habilita o deshabilita |
+| `POST /cuentas/verificar`, `POST /cuentas/reenviar` (3001) | Empleado, sin token | Activa la cuenta con el código y la clave nueva, o pide otro código |
+| `POST /solicitudes`, `GET /solicitudes`, `GET /solicitudes/:id` (3002) | Asesor | Registra y consulta sus solicitudes |
+| `POST /solicitudes/:id/enlace` (3002) | Asesor | Crea otro enlace para el cliente y anula el anterior |
+| `GET /cliente/:token` (3002) | Cliente, con su enlace | Texto de la autorización, estado y QR |
+| `POST /cliente/:token/autorizacion` (3002) | Cliente, con su enlace | Autoriza o no |
+
+## Pruebas
+
+En `identidad/` y en `credito/`:
+
+```bash
+npm install
+npm run lint
+npm run test:cov
+npm run test:integracion
+```
+
+Las de integración usan la base `credimov_test` del mismo contenedor. Se crea una sola vez:
+
+```bash
+docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" credimov_test'
+```
+
+Cada corrida borra esa base y la vuelve a llenar con `db/init.sql`. Si `DB_NAME` no termina en `_test`, las pruebas no arrancan.
