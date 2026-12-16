@@ -13,9 +13,20 @@ import {
 } from '../emisor/contenido-acreditacion';
 import { EmisorService } from '../emisor/emisor.service';
 import { ParametrosService } from '../parametros/parametros.service';
+import { buscarUltimaPropuesta } from '../propuestas/buscar-propuesta';
+import {
+  Propuesta,
+  resumirPropuesta,
+  TIPO_PROPUESTA,
+} from '../propuestas/propuesta.entity';
 import { Solicitud } from '../solicitudes/entities/solicitud.entity';
-import { ACREDITACION, AUTORIZACION, SOLICITUD } from '../solicitudes/estados';
-import { haVencido } from './cierre';
+import {
+  ACREDITACION,
+  AUTORIZACION,
+  DECISION,
+  SOLICITUD,
+} from '../solicitudes/estados';
+import { cerrarAutorizacion, haVencido } from './cierre';
 import { Acreditacion } from './entities/acreditacion.entity';
 import { Autorizacion } from './entities/autorizacion.entity';
 import { resumirToken } from './enlace';
@@ -52,6 +63,10 @@ export class ClienteService {
       (autorizacion.estado === AUTORIZACION.PENDIENTE ||
         autorizacion.estado === AUTORIZACION.AUTORIZADA) &&
       haVencido(autorizacion, ahora);
+    const propuesta = await buscarUltimaPropuesta(
+      this.db.manager,
+      solicitud.id,
+    );
     return {
       solicitud: {
         numero: solicitud.numero,
@@ -72,8 +87,7 @@ export class ClienteService {
       contenidoQr: vencida
         ? null
         : await this.contenidoQr(autorizacion.id, solicitud.numero),
-      // Todavía no hay propuestas (RF-09)
-      propuesta: null,
+      propuesta: propuesta && resumirPropuesta(propuesta),
     };
   }
 
@@ -98,6 +112,68 @@ export class ClienteService {
       return autoriza
         ? this.autorizar(manager, autorizacion, solicitud, ahora)
         : this.negar(manager, autorizacion, solicitud, ahora);
+    });
+  }
+
+  // RF-04: mientras no haya propuesta, el cliente puede arrepentirse
+  async revocar(token: string, ahora = new Date()) {
+    return this.db.transaction(async (manager) => {
+      const autorizacion = await this.bloquear(manager, token);
+      if (autorizacion.estado !== AUTORIZACION.AUTORIZADA) {
+        throw new ConflictException('No hay una autorización para retirar');
+      }
+      const { idSolicitud } = autorizacion;
+      if (await buscarUltimaPropuesta(manager, idSolicitud)) {
+        throw new ConflictException(
+          'Ya hay una propuesta. Puedes aceptarla o rechazarla.',
+        );
+      }
+
+      await manager.update(
+        Autorizacion,
+        { id: autorizacion.id },
+        { estado: AUTORIZACION.REVOCADA, fechaRevocacion: ahora },
+      );
+      await manager.update(
+        Acreditacion,
+        { idAutorizacion: autorizacion.id },
+        { estado: ACREDITACION.REVOCADA, cuotaMaximaCifrada: null },
+      );
+      await manager.update(
+        Solicitud,
+        { id: idSolicitud },
+        { estado: SOLICITUD.SIN_AUTORIZACION, motivoRevision: null },
+      );
+      await this.anotar(manager, idSolicitud, 'retirar_autorizacion');
+      return { estado: SOLICITUD.SIN_AUTORIZACION };
+    });
+  }
+
+  // RF-11
+  async decidir(token: string, acepta: boolean, ahora = new Date()) {
+    return this.db.transaction(async (manager) => {
+      const autorizacion = await this.bloquear(manager, token);
+      const { idSolicitud } = autorizacion;
+      const propuesta = await buscarUltimaPropuesta(manager, idSolicitud);
+      if (!propuesta || propuesta.tipo === TIPO_PROPUESTA.NO_RECOMENDADO) {
+        throw new ConflictException('No hay un crédito propuesto para decidir');
+      }
+      if (
+        propuesta.decisionCliente ||
+        autorizacion.estado !== AUTORIZACION.AUTORIZADA
+      ) {
+        throw new ConflictException('Esta propuesta ya tiene una respuesta');
+      }
+
+      const decision = acepta ? DECISION.ACEPTADA : DECISION.RECHAZADA;
+      await manager.update(
+        Propuesta,
+        { id: propuesta.id },
+        { decisionCliente: decision, fechaDecision: ahora },
+      );
+      await cerrarAutorizacion(manager, autorizacion);
+      await this.anotar(manager, idSolicitud, `propuesta_${decision}`);
+      return { decision };
     });
   }
 

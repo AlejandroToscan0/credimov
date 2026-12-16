@@ -12,6 +12,8 @@ import { crearEnlace } from '../cliente/enlace';
 import { TEXTO_AUTORIZACION } from '../cliente/texto-autorizacion';
 import { ParametrosService } from '../parametros/parametros.service';
 import { Persona } from '../personas/persona.entity';
+import { buscarUltimaPropuesta } from '../propuestas/buscar-propuesta';
+import { resumirPropuesta } from '../propuestas/propuesta.entity';
 import { calcularMontoYCuota } from './calculo-solicitud';
 import { CrearSolicitudDto } from './dto/crear-solicitud.dto';
 import { Solicitud } from './entities/solicitud.entity';
@@ -86,7 +88,13 @@ export class SolicitudesService {
   }
 
   async consultar(id: string, idAsesor: string) {
-    return resumir(await this.buscarDelAsesor(id, idAsesor));
+    const solicitud = await this.buscarDelAsesor(id, idAsesor);
+    // RF-10: con esto la web le avisa al asesor que ya hay respuesta
+    const propuesta = await buscarUltimaPropuesta(this.db.manager, id);
+    return {
+      ...resumir(solicitud),
+      propuesta: propuesta && resumirPropuesta(propuesta),
+    };
   }
 
   // El enlace completo no se guarda, así que reenviar es crear uno nuevo.

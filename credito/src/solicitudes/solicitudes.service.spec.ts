@@ -167,6 +167,27 @@ describe('SolicitudesService', () => {
   });
 
   describe('consultar', () => {
+    it('le muestra al asesor la propuesta, sin la cuota máxima', async () => {
+      // Arrange
+      solicitudes.findOneBy.mockResolvedValue({
+        id: 's-1',
+        cliente: { nombres: 'Cliente', apellidos: 'De Prueba' },
+        estado: 'con_propuesta',
+      });
+      manager.findOne.mockResolvedValue({
+        tipo: 'parcial',
+        montoFinanciado: 950,
+        sugerenciaSistema: 'parcial',
+      });
+
+      // Act
+      const solicitud = await servicio.consultar('s-1', 'asesor-1');
+
+      // Assert
+      expect(solicitud.propuesta).toMatchObject({ montoFinanciado: 950 });
+      expect(JSON.stringify(solicitud)).not.toMatch(/maxima|sugerencia/i);
+    });
+
     it('busca solo entre las solicitudes del asesor', async () => {
       // Arrange
       solicitudes.findOneBy.mockResolvedValue(null);
