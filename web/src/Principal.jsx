@@ -63,6 +63,7 @@ export default function Principal() {
       consultarSolicitud: conSesion(api.consultarSolicitud),
       listarEvaluaciones: conSesion(api.listarEvaluaciones),
       consultarEvaluacion: conSesion(api.consultarEvaluacion),
+      registrarPropuesta: conSesion(api.registrarPropuesta),
       listarCuentas: conSesion(api.listarCuentas),
       crearCuenta: conSesion(api.crearCuenta),
       cambiarEstadoCuenta: conSesion(api.cambiarEstadoCuenta),

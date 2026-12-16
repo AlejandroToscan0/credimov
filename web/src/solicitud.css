@@ -142,6 +142,12 @@ form > .solicitud-campo {
   line-height: 1.2;
 }
 
+.solicitud .aviso-alerta {
+  color: #6b3d00;
+  background: #fff3dc;
+  border-color: #b36b00;
+}
+
 .lector-qr {
   display: block;
   width: min(100%, 24rem);

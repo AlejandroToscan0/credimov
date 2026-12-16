@@ -7,6 +7,7 @@ import { createServer } from 'vite'
 let vite
 let App
 let ResumenSolicitud
+let FormularioPropuesta
 
 before(async () => {
   vite = await createServer({
@@ -15,6 +16,7 @@ before(async () => {
   })
   App = (await vite.ssrLoadModule('/src/App.jsx')).default
   ResumenSolicitud = (await vite.ssrLoadModule('/src/DetalleSolicitud.jsx')).ResumenSolicitud
+  FormularioPropuesta = (await vite.ssrLoadModule('/src/FormularioPropuesta.jsx')).default
 })
 
 after(() => vite.close())
@@ -116,4 +118,32 @@ test('el resumen del asesor muestra la compra en dólares', () => {
   // Assert
   assert.match(html, /1[.\s]?200,00/)
   assert.ok(html.includes('a 12 meses'))
+})
+
+const evaluacion = {
+  solicitud: { montoFinanciar: 1200, plazo: 12, cuotaPedida: 100 },
+  acreditacion: { cuotaMaxima: 80 },
+  sugerencia: { tipo: 'parcial', monto: 950 },
+  propuesta: null,
+}
+
+test('la propuesta empieza con lo que sugiere el sistema', () => {
+  // Act
+  const html = renderToStaticMarkup(createElement(FormularioPropuesta, { evaluacion }))
+
+  // Assert
+  assert.match(html, /<input(?=[^>]*value="parcial")(?=[^>]*checked="")[^>]*>/)
+  assert.match(html, /<input(?=[^>]*name="monto")(?=[^>]*value="950")[^>]*>/)
+  assert.ok(!html.includes('pasa la máxima de'))
+})
+
+test('avisa si la cuota propuesta pasa la máxima', () => {
+  // Arrange
+  const propuesta = { tipo: 'completo', plazo: 12, motivo: 'Tiene otro ingreso comprobado' }
+
+  // Act
+  const html = renderToStaticMarkup(createElement(FormularioPropuesta, { evaluacion: { ...evaluacion, propuesta } }))
+
+  // Assert
+  assert.ok(html.includes('La cuota pasa la máxima de'))
 })

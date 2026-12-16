@@ -34,7 +34,7 @@ function Pantalla({ rol, ruta, acciones, enlaceReciente }) {
     if (ruta === '/evaluacion') return <Evaluaciones alListar={acciones.listarEvaluaciones} alVerificar={acciones.verificarQr} />
     const id = RUTA_EVALUACION.exec(ruta)?.[1]
     if (id) {
-      return <DetalleEvaluacion key={id} id={id} alConsultar={acciones.consultarEvaluacion} />
+      return <DetalleEvaluacion key={id} id={id} alConsultar={acciones.consultarEvaluacion} alRegistrar={acciones.registrarPropuesta} />
     }
   }
   if (rol === 'administrador' && ruta === '/cuentas') {

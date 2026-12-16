@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ResumenSolicitud } from './DetalleSolicitud.jsx'
 import { nombreEstado } from './estados.js'
+import FormularioPropuesta from './FormularioPropuesta.jsx'
 import { moneda } from './moneda.js'
+import PropuestaLeida from './PropuestaLeida.jsx'
 
 // Lo único que el almacén sabe del cliente: la cuota firmada por el emisor
 export function Acreditacion({ acreditacion }) {
@@ -18,8 +20,9 @@ export function Acreditacion({ acreditacion }) {
   )
 }
 
-export default function DetalleEvaluacion({ id, alConsultar }) {
+export default function DetalleEvaluacion({ id, alConsultar, alRegistrar }) {
   const [evaluacion, setEvaluacion] = useState(null)
+  const [corrigiendo, setCorrigiendo] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -30,7 +33,15 @@ export default function DetalleEvaluacion({ id, alConsultar }) {
     return () => { vigente = false }
   }, [id, alConsultar])
 
-  const { solicitud, acreditacion } = evaluacion ?? {}
+  async function registrar(valores) {
+    setEvaluacion(await alRegistrar(id, valores))
+    setCorrigiendo(false)
+  }
+
+  const { solicitud, acreditacion, propuesta } = evaluacion ?? {}
+  // Sin la cuota ya no se puede proponer: el cliente respondió o se cerró
+  const abierta = evaluacion && acreditacion.cuotaMaxima !== null
+
   return (
     <section className="solicitud" aria-labelledby="titulo-detalle-evaluacion">
       <h2 id="titulo-detalle-evaluacion">{solicitud ? `Evaluación de ${solicitud.numero}` : 'Evaluación'}</h2>
@@ -41,6 +52,11 @@ export default function DetalleEvaluacion({ id, alConsultar }) {
           <p>Estado: <strong>{nombreEstado(solicitud.estado)}</strong></p>
           <ResumenSolicitud solicitud={solicitud} />
           <Acreditacion acreditacion={acreditacion} />
+          {propuesta && !corrigiendo && <PropuestaLeida propuesta={propuesta} />}
+          {abierta && propuesta && !corrigiendo && (
+            <button type="button" className="boton-secundario" onClick={() => setCorrigiendo(true)}>Corregir propuesta</button>
+          )}
+          {abierta && (!propuesta || corrigiendo) && <FormularioPropuesta evaluacion={evaluacion} alRegistrar={registrar} />}
         </>
       )}
       <p><a href="/evaluacion">Volver a evaluación</a></p>
