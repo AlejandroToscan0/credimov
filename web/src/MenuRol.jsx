@@ -6,6 +6,7 @@ const opcionesPorRol = {
     { texto: 'Nueva solicitud', ruta: '/solicitudes/nueva' },
   ],
   responsableCredito: [{ texto: 'Evaluación', ruta: '/evaluacion' }],
+  administrador: [{ texto: 'Cuentas', ruta: '/cuentas' }],
 }
 
 // A dónde entra cada rol después del ingreso

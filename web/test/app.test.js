@@ -31,7 +31,7 @@ test('muestra la página de inicio con el aviso y un enlace al ingreso', () => {
   assert.ok(html.includes('href="/ingreso"'))
 })
 
-test('el ingreso no pide elegir el rol', () => {
+test('el ingreso no pide elegir el rol y lleva a activar la cuenta', () => {
   // Act
   const html = renderizar({ ruta: '/ingreso' })
 
@@ -39,26 +39,31 @@ test('el ingreso no pide elegir el rol', () => {
   assert.ok(html.includes('autoComplete="username"'))
   assert.ok(html.includes('type="password"'))
   assert.ok(!html.includes('<select'))
+  assert.ok(html.includes('href="/activar"'))
 })
 
 test('cada rol ve solo su menú', () => {
   // Act
   const asesor = renderizar({ ruta: '/solicitudes', sesion: { rol: 'asesor' } })
   const responsable = renderizar({ ruta: '/evaluacion', sesion: { rol: 'responsableCredito' } })
+  const administrador = renderizar({ ruta: '/cuentas', sesion: { rol: 'administrador' } })
 
   // Assert
   assert.ok(asesor.includes('href="/solicitudes/nueva"'))
   assert.ok(!asesor.includes('href="/evaluacion"') && !asesor.includes('href="/cuentas"'))
   assert.ok(responsable.includes('href="/evaluacion" aria-current="page"'))
+  assert.ok(administrador.includes('Cuenta nueva'))
+  assert.ok(!administrador.includes('href="/solicitudes"'))
 })
 
 test('un rol que escribe la ruta de otro no recibe la pantalla', () => {
   // Act
   const responsable = renderizar({ ruta: '/solicitudes/nueva', sesion: { rol: 'responsableCredito' } })
-  const asesor = renderizar({ ruta: '/evaluacion', sesion: { rol: 'asesor' } })
+  const asesor = renderizar({ ruta: '/cuentas', sesion: { rol: 'asesor' } })
 
   // Assert
   assert.ok(!responsable.includes('Nueva solicitud de crédito'))
+  assert.ok(!asesor.includes('Cuenta nueva'))
   assert.ok(asesor.includes('Esta página no está en tu menú'))
 })
 
@@ -90,6 +95,15 @@ test('la solicitud tiene los campos obligatorios y el correo opcional', () => {
   }
   assert.match(html, /<input(?=[^>]*name="correo")(?=[^>]*type="email")(?![^>]*required="")[^>]*>/)
   assert.match(html, /<button type="submit">Registrar solicitud<\/button>/)
+})
+
+test('activar la cuenta pide correo, código de 6 dígitos y clave de 10 caracteres', () => {
+  // Act
+  const html = renderizar({ ruta: '/activar' })
+
+  // Assert
+  assert.match(html, /<input(?=[^>]*name="codigo")(?=[^>]*maxLength="6")[^>]*>/)
+  assert.match(html, /<input(?=[^>]*name="claveNueva")(?=[^>]*minLength="10")[^>]*>/)
 })
 
 test('el resumen del asesor muestra la compra en dólares', () => {

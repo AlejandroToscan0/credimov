@@ -54,6 +54,11 @@ export default function Principal() {
     return {
       listarSolicitudes: conSesion(api.listarSolicitudes),
       consultarSolicitud: conSesion(api.consultarSolicitud),
+      listarCuentas: conSesion(api.listarCuentas),
+      crearCuenta: conSesion(api.crearCuenta),
+      cambiarEstadoCuenta: conSesion(api.cambiarEstadoCuenta),
+      activarCuenta: (datos) => api.activarCuenta(datos),
+      reenviarCodigo: (correo) => api.reenviarCodigo(correo),
       async renovarEnlace(id) {
         const { enlaceCliente } = await renovar(id)
         setEnlaceReciente({ id, enlaceCliente })

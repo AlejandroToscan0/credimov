@@ -1,3 +1,5 @@
+import ActivarCuenta from './ActivarCuenta.jsx'
+import Cuentas from './Cuentas.jsx'
 import DetalleSolicitud from './DetalleSolicitud.jsx'
 import Ingreso from './Ingreso.jsx'
 import MenuRol, { inicioDe } from './MenuRol.jsx'
@@ -28,6 +30,9 @@ function Pantalla({ rol, ruta, acciones, enlaceReciente }) {
   if (rol === 'responsableCredito' && ruta === '/evaluacion') {
     return <p className="aviso">Todavía no hay solicitudes para evaluar.</p>
   }
+  if (rol === 'administrador' && ruta === '/cuentas') {
+    return <Cuentas alListar={acciones.listarCuentas} alCrear={acciones.crearCuenta} alCambiarEstado={acciones.cambiarEstadoCuenta} />
+  }
   return <p>Esta página no está en tu menú. <a href={inicioDe(rol)}>Ir al inicio</a></p>
 }
 
@@ -43,6 +48,10 @@ export default function App({
   acciones = {},
   enlaceReciente,
 }) {
+  if (ruta === '/activar') {
+    return <ActivarCuenta alActivar={acciones.activarCuenta} alReenviar={acciones.reenviarCodigo} />
+  }
+
   if (ruta !== '/') {
     if (!sesion || inicioDe(sesion.rol) === '/ingreso') {
       return (
