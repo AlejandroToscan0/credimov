@@ -263,4 +263,17 @@ describe('Identidad con PostgreSQL', () => {
 
     expect(respuesta.status).toBe(400);
   });
+
+  it('I13 corta los reenvíos seguidos con 429', async () => {
+    const estados: number[] = [];
+    for (let intento = 1; intento <= 4; intento += 1) {
+      const respuesta = await http()
+        .post('/cuentas/reenviar')
+        .send({ correo: 'nadie@prueba.ec' });
+      estados.push(respuesta.status);
+    }
+
+    // I07 ya usó uno de los tres que se permiten por minuto
+    expect(estados).toEqual([200, 200, 429, 429]);
+  });
 });
