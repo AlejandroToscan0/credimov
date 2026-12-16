@@ -117,3 +117,78 @@ body {
 .pasos p {
   margin-block-start: 0.5rem;
 }
+
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-block-end: 1rem;
+}
+
+.barra h1 {
+  margin: 0;
+}
+
+.boton-secundario {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--azul-credimov);
+  border-radius: 0.375rem;
+  font: inherit;
+  color: var(--azul-credimov);
+  background: var(--superficie);
+  cursor: pointer;
+}
+
+.boton-secundario:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.tabla {
+  overflow-x: auto;
+  border: 1px solid var(--borde);
+  border-radius: 0.5rem;
+  background: var(--superficie);
+}
+
+.tabla table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tabla th,
+.tabla td {
+  padding: 0.625rem 0.75rem;
+  text-align: start;
+  border-block-end: 1px solid var(--borde);
+}
+
+.tabla tr:last-child td {
+  border-block-end: 0;
+}
+
+.tabla th {
+  color: var(--azul-credimov);
+  background: var(--fondo-aviso);
+}
+
+.tabla a {
+  color: var(--azul-credimov);
+}
+
+.tabla .numero {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

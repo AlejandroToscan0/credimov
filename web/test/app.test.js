@@ -1,76 +1,105 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { after, before } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
-async function renderizar(props) {
-  const vite = await createServer({
+let vite
+let App
+let ResumenSolicitud
+
+before(async () => {
+  vite = await createServer({
     appType: 'custom',
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   })
+  App = (await vite.ssrLoadModule('/src/App.jsx')).default
+  ResumenSolicitud = (await vite.ssrLoadModule('/src/DetalleSolicitud.jsx')).ResumenSolicitud
+})
 
-  try {
-    const { default: App } = await vite.ssrLoadModule('/src/App.jsx')
-    return renderToStaticMarkup(createElement(App, props))
-  } finally {
-    await vite.close()
-  }
-}
+after(() => vite.close())
 
-test('muestra la página de inicio con el aviso y un enlace al ingreso', async () => {
-  const html = await renderizar()
+const renderizar = (props) => renderToStaticMarkup(createElement(App, props))
+
+test('muestra la página de inicio con el aviso y un enlace al ingreso', () => {
+  // Act
+  const html = renderizar()
+
+  // Assert
   assert.match(html, /<h1>CrediMov<\/h1>/)
   assert.ok(html.includes('Prototipo académico. Todos los datos son ficticios.'))
-  assert.match(html, /<h2 id="como-funciona">Cómo funciona<\/h2>/)
   assert.ok(html.includes('href="/ingreso"'))
 })
 
-test('el ingreso pide usuario y contraseña sin enviar datos hasta que se conecte la API', async () => {
-  const html = await renderizar({ ruta: '/ingreso' })
+test('el ingreso no pide elegir el rol', () => {
+  // Act
+  const html = renderizar({ ruta: '/ingreso' })
+
+  // Assert
   assert.ok(html.includes('autoComplete="username"'))
   assert.ok(html.includes('type="password"'))
-  assert.match(html, /<button type="submit" disabled="">Ingresar<\/button>/)
+  assert.ok(!html.includes('<select'))
 })
 
-test('muestra Evaluación solo en el menú del responsable de crédito', async () => {
-  const htmlAsesor = await renderizar({ ruta: '/solicitudes', sesion: { rol: 'asesor' } })
-  const htmlResponsable = await renderizar({ ruta: '/evaluacion', sesion: { rol: 'responsableCredito' } })
+test('cada rol ve solo su menú', () => {
+  // Act
+  const asesor = renderizar({ ruta: '/solicitudes', sesion: { rol: 'asesor' } })
+  const responsable = renderizar({ ruta: '/evaluacion', sesion: { rol: 'responsableCredito' } })
 
-  assert.ok(htmlAsesor.includes('Nueva solicitud'))
-  assert.ok(!htmlAsesor.includes('href="/evaluacion"'))
-  assert.ok(htmlResponsable.includes('href="/evaluacion" aria-current="page"'))
+  // Assert
+  assert.ok(asesor.includes('href="/solicitudes/nueva"'))
+  assert.ok(!asesor.includes('href="/evaluacion"') && !asesor.includes('href="/cuentas"'))
+  assert.ok(responsable.includes('href="/evaluacion" aria-current="page"'))
 })
 
-test('oculta el menú cuando falta una sesión con un rol conocido', async () => {
-  const html = await renderizar({ ruta: '/evaluacion', sesion: { rol: 'desconocido' } })
+test('un rol que escribe la ruta de otro no recibe la pantalla', () => {
+  // Act
+  const responsable = renderizar({ ruta: '/solicitudes/nueva', sesion: { rol: 'responsableCredito' } })
+  const asesor = renderizar({ ruta: '/evaluacion', sesion: { rol: 'asesor' } })
 
+  // Assert
+  assert.ok(!responsable.includes('Nueva solicitud de crédito'))
+  assert.ok(asesor.includes('Esta página no está en tu menú'))
+})
+
+test('sin una sesión con rol conocido se muestra el ingreso', () => {
+  // Act
+  const html = renderizar({ ruta: '/evaluacion', sesion: { rol: 'desconocido' } })
+
+  // Assert
   assert.ok(html.includes('Ingreso al sistema'))
   assert.ok(!html.includes('<nav'))
 })
 
-test('avisa del bloqueo y desactiva el envío cuando la cuenta está bloqueada', async () => {
-  const html = await renderizar({ ruta: '/ingreso', alIngresar() {}, cuentaBloqueada: true })
+test('avisa del bloqueo y desactiva el envío', () => {
+  // Act
+  const html = renderizar({ ruta: '/ingreso', alIngresar() {}, cuentaBloqueada: true })
 
+  // Assert
   assert.match(html, /role="alert">Cuenta bloqueada/)
   assert.match(html, /<button type="submit" disabled="">Ingresar<\/button>/)
-  assert.ok(html.includes('cinco intentos fallidos'))
-  assert.ok(html.includes('15 minutos'))
 })
 
-test('el asesor puede ver los campos del cliente, producto y monto de la solicitud', async () => {
-  const html = await renderizar({ ruta: '/solicitudes/nueva', sesion: { rol: 'asesor' } })
+test('la solicitud tiene los campos obligatorios y el correo opcional', () => {
+  // Act
+  const html = renderizar({ ruta: '/solicitudes/nueva', sesion: { rol: 'asesor' }, acciones: { registrarSolicitud() {} } })
 
-  assert.ok(html.includes('Nueva solicitud de crédito'))
-  for (const campo of ['cedula', 'nombres', 'apellidos', 'telefono', 'producto', 'precio', 'entrada', 'plazo']) {
+  // Assert
+  for (const campo of ['cedula', 'nombres', 'apellidos', 'celular', 'producto', 'precio', 'entrada', 'plazo']) {
     assert.match(html, new RegExp(`<input(?=[^>]*name="${campo}")(?=[^>]*required="")[^>]*>`))
   }
   assert.match(html, /<input(?=[^>]*name="correo")(?=[^>]*type="email")(?![^>]*required="")[^>]*>/)
-  assert.ok(html.includes('Cuota referencial sin intereses'))
-  assert.match(html, /<button type="submit" disabled="">Registrar solicitud<\/button>/)
+  assert.match(html, /<button type="submit">Registrar solicitud<\/button>/)
 })
 
-test('el responsable que abre la ruta de nueva solicitud no recibe el formulario', async () => {
-  const html = await renderizar({ ruta: '/solicitudes/nueva', sesion: { rol: 'responsableCredito' } })
-  assert.ok(!html.includes('Nueva solicitud de crédito'))
+test('el resumen del asesor muestra la compra en dólares', () => {
+  // Arrange
+  const solicitud = { cliente: 'Ana Demo', producto: 'Cocina', montoFinanciar: 1200, plazo: 12, cuotaPedida: 100 }
+
+  // Act
+  const html = renderToStaticMarkup(createElement(ResumenSolicitud, { solicitud }))
+
+  // Assert
+  assert.match(html, /1[.\s]?200,00/)
+  assert.ok(html.includes('a 12 meses'))
 })

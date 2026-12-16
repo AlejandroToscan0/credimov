@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react'
 import { calcularMontos } from './calculoSolicitud.js'
-import { ErrorSolicitud } from './clienteApi.js'
+import { ErrorApi } from './clienteApi.js'
+import { moneda } from './moneda.js'
 import { validarSolicitud } from './validarSolicitud.js'
 import './solicitud.css'
-
-const moneda = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
 
 function mostrarMonto(centavos) {
   return centavos === null ? '—' : moneda.format(centavos / 100)
@@ -34,7 +33,6 @@ export default function SolicitudNueva({ alRegistrar }) {
   const [visitados, setVisitados] = useState({})
   const [enviando, setEnviando] = useState(false)
   const [mensaje, setMensaje] = useState('')
-  const [solicitud, setSolicitud] = useState(null)
   const envioEnCurso = useRef(false)
   const { monto, cuota } = calcularMontos(valores)
   const errores = validarSolicitud(valores)
@@ -62,7 +60,7 @@ export default function SolicitudNueva({ alRegistrar }) {
 
   async function enviar(evento) {
     evento.preventDefault()
-    if (!alRegistrar || envioEnCurso.current || solicitud) return
+    if (!alRegistrar || envioEnCurso.current) return
     const camposInvalidos = Object.keys(errores)
     if (camposInvalidos.length) {
       setVisitados((anteriores) => ({ ...anteriores, ...Object.fromEntries(camposInvalidos.map((campo) => [campo, true])) }))
@@ -74,22 +72,15 @@ export default function SolicitudNueva({ alRegistrar }) {
     setEnviando(true)
     setMensaje('')
     try {
-      setSolicitud(await alRegistrar(valores))
+      // Si todo sale bien se abre el detalle con el enlace del cliente
+      await alRegistrar(valores)
     } catch (error) {
-      setMensaje(error instanceof ErrorSolicitud ? error.message : 'No se pudo confirmar el registro. Verifica la solicitud antes de volver a enviarla.')
-    } finally {
+      setMensaje(error instanceof ErrorApi && error.estado > 0 && error.estado < 500
+        ? error.message
+        : 'No se pudo confirmar el registro. Revisa tus solicitudes antes de volver a enviarla.')
       envioEnCurso.current = false
       setEnviando(false)
     }
-  }
-
-  if (solicitud) {
-    return (
-      <section className="solicitud" aria-labelledby="titulo-solicitud-registrada">
-        <h2 id="titulo-solicitud-registrada" role="status">Solicitud registrada</h2>
-        <a href="/solicitudes/autorizacion">Continuar a autorización</a>
-      </section>
-    )
   }
 
   return (
@@ -100,9 +91,9 @@ export default function SolicitudNueva({ alRegistrar }) {
         <fieldset className="solicitud-grupo">
           <legend>Cliente</legend>
           <CampoSolicitud etiqueta="Cédula" inputMode="numeric" maxLength={10} {...datosCampo('cedula')} />
-          <CampoSolicitud etiqueta="Nombres" maxLength={100} {...datosCampo('nombres')} />
-          <CampoSolicitud etiqueta="Apellidos" maxLength={100} {...datosCampo('apellidos')} />
-          <CampoSolicitud etiqueta="Teléfono" type="tel" maxLength={15} {...datosCampo('telefono')} />
+          <CampoSolicitud etiqueta="Nombres" maxLength={80} {...datosCampo('nombres')} />
+          <CampoSolicitud etiqueta="Apellidos" maxLength={80} {...datosCampo('apellidos')} />
+          <CampoSolicitud etiqueta="Celular" type="tel" maxLength={15} {...datosCampo('celular')} />
           <CampoSolicitud etiqueta="Correo (opcional)" type="email" opcional {...datosCampo('correo')} />
         </fieldset>
 

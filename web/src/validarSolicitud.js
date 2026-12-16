@@ -4,7 +4,7 @@ const mensajesRequeridos = {
   cedula: 'Ingresa la cédula.',
   nombres: 'Ingresa los nombres.',
   apellidos: 'Ingresa los apellidos.',
-  telefono: 'Ingresa el teléfono.',
+  celular: 'Ingresa el celular.',
   producto: 'Ingresa el producto.',
   precio: 'Ingresa el precio de venta.',
   entrada: 'Ingresa la entrada. Si no hay entrada, escribe 0.',

@@ -1,29 +1,25 @@
-const asesor = {
-  nombre: 'Asesor comercial',
-  opciones: [
+import { nombreRol } from './estados.js'
+
+const opcionesPorRol = {
+  asesor: [
     { texto: 'Solicitudes', ruta: '/solicitudes' },
     { texto: 'Nueva solicitud', ruta: '/solicitudes/nueva' },
-    { texto: 'Resultado y venta', ruta: '/resultado' },
   ],
+  responsableCredito: [{ texto: 'Evaluación', ruta: '/evaluacion' }],
 }
 
-const responsable = {
-  nombre: 'Responsable de crédito',
-  opciones: [
-    { texto: 'Solicitudes', ruta: '/solicitudes' },
-    { texto: 'Evaluación', ruta: '/evaluacion' },
-  ],
-}
+// A dónde entra cada rol después del ingreso
+export const inicioDe = (rol) => opcionesPorRol[rol]?.[0].ruta ?? '/ingreso'
 
 export default function MenuRol({ rol, ruta }) {
-  const perfil = rol === 'asesor' ? asesor : rol === 'responsableCredito' ? responsable : null
-  if (!perfil) return null
+  const opciones = opcionesPorRol[rol]
+  if (!opciones) return null
 
   return (
-    <nav className="menu-rol" aria-label={`Menú de ${perfil.nombre}`}>
-      <p>{perfil.nombre}</p>
+    <nav className="menu-rol" aria-label={`Menú de ${nombreRol(rol)}`}>
+      <p>{nombreRol(rol)}</p>
       <ul>
-        {perfil.opciones.map((opcion) => (
+        {opciones.map((opcion) => (
           <li key={opcion.ruta}>
             <a href={opcion.ruta} aria-current={ruta === opcion.ruta ? 'page' : undefined}>
               {opcion.texto}
