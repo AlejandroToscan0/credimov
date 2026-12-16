@@ -10,6 +10,10 @@ import {
   CATALOGO_MOVIMIENTOS_SIMULADOS,
   RELOJ_MOVIMIENTOS,
 } from './movimientos.tokens';
+import {
+  marcarDuplicados,
+  separarTransferenciasPropias,
+} from './procesar-movimientos';
 
 @Injectable()
 export class MovimientosSimuladosService {
@@ -34,23 +38,27 @@ export class MovimientosSimuladosService {
       throw new Error('El reloj de movimientos devolvió una fecha no válida');
     }
 
-    const desde = new Date(
-      Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth() - 2, 1),
+    // RN-05 pide meses completos, por eso el mes en curso no entra
+    const hasta = new Date(
+      Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), 1) - 1,
     );
-    const movimientos = perfil.movimientos
-      .map((plantilla) => this.crearMovimiento(plantilla, ahora))
-      .filter((movimiento) => {
-        const fecha = new Date(movimiento.fecha);
-        return fecha >= desde && fecha <= ahora;
-      })
+    const desde = new Date(
+      Date.UTC(hasta.getUTCFullYear(), hasta.getUTCMonth() - 2, 1),
+    );
+    const movimientosOrdenados = perfil.movimientos
+      .map((plantilla) => this.crearMovimiento(plantilla, hasta))
       .sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const movimientosMarcados = marcarDuplicados(movimientosOrdenados);
+    const { movimientosConsiderados, transferenciasPropias } =
+      separarTransferenciasPropias(movimientosMarcados);
 
     return {
       cedula: perfil.cedula,
       perfil: perfil.perfil,
       desde: desde.toISOString(),
-      hasta: ahora.toISOString(),
-      movimientos,
+      hasta: hasta.toISOString(),
+      movimientos: movimientosConsiderados,
+      transferenciasPropias,
     };
   }
 
@@ -70,11 +78,17 @@ export class MovimientosSimuladosService {
 
     return {
       id: plantilla.id,
+      referenciaOperacion: plantilla.referenciaOperacion,
       fecha: fecha.toISOString(),
       tipo: plantilla.tipo,
       categoria: plantilla.categoria,
       descripcion: plantilla.descripcion,
       monto: plantilla.monto,
+      transferencia: plantilla.transferencia
+        ? { ...plantilla.transferencia }
+        : undefined,
+      duplicado: false,
+      duplicadoDe: null,
     };
   }
 }
