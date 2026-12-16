@@ -14,16 +14,17 @@ Aplicación web para evaluar crédito comercial en un almacén usando un resumen
 | Carpeta | Contenido |
 | --- | --- |
 | `identidad/` | Microservicio de cuentas, ingreso y roles (puerto 3001). |
-| `credito/` | Microservicio de solicitudes y autorización del cliente (puerto 3002). |
+| `credito/` | Microservicio de solicitudes, autorización, propuesta y venta (puerto 3002). |
 | `emisor/` | Hace de banco: movimientos simulados, cuota máxima y firma (puerto 3003). |
 | `api/` | API anterior. La web ya no la usa y está por quitarse. |
-| `web/` | Aplicación web con React y Vite. |
+| `web/` | Aplicación web del almacén con React y Vite. |
+| `app/` | App Android del cliente con Kotlin y Compose. |
 | `db/` | Script de inicio para PostgreSQL 17. |
 | `scripts/` | Crea el `.env` con claves propias. |
 | `docs/` | Cambios del modelo de datos y notas de los sprints. |
 | `.github/` | GitHub Actions y plantillas de issues y pull requests. |
 
-`identidad` y `credito` usan el mismo PostgreSQL porque en el DER `solicitud` apunta a `usuario`. `identidad` escribe en las tablas de cuentas y `credito` en las del proceso de crédito. Comparten `persona` y `bitacora`. El `emisor` no se conecta a esa base: de ahí solo sale la cuota máxima firmada.
+`identidad` y `credito` usan el mismo PostgreSQL porque en el DER `solicitud` apunta a `usuario`. `identidad` escribe en las tablas de cuentas y `credito` en las del proceso de crédito. Comparten `persona` y `bitacora`. El `emisor` no se conecta a esa base: de ahí solo sale la cuota máxima firmada. `credito` comprueba esa firma con la clave pública.
 
 ## Ramas
 
@@ -80,11 +81,20 @@ Hace falta Docker con Compose v2 y Node.js 22.
 
 | Cédula | Perfil | Resultado al autorizar |
 | --- | --- | --- |
-| 0000000001 | Sueldo fijo | Acredita una cuota de 272 |
+| 0000000001 | Sueldo fijo | Acredita una cuota de 272. Con 1200 a 12 meses sugiere crédito completo |
 | 0000000002 | Independiente | En revisión, los ingresos cambian mucho |
 | 0000000003 | Temporada | En revisión, los ingresos cambian mucho |
-| 0000000004 | Ingresos bajos | Acredita una cuota de 80 |
+| 0000000004 | Ingresos bajos | Acredita una cuota de 80. Con 1200 a 12 meses sugiere crédito parcial de 950 |
 | 0000000005 | Datos incompletos | En revisión, solo hay dos meses |
+
+### App del cliente
+
+1. Abrir la carpeta `app/` en Android Studio (2024.3.2 o más nuevo) y esperar a que termine de sincronizar.
+2. Correrla en el emulador o en un celular con Android 8 o más nuevo.
+3. En el emulador no hay que configurar nada: llega a la computadora por `10.0.2.2`. En un celular, conectado a la misma red, tocar "Servidor" y poner la IP de la computadora.
+4. Leer el QR que muestra la web al registrar la solicitud. Si la cámara no sirve, pegar el código.
+
+La app usa HTTP porque todo corre en la red local. Para otro uso haría falta HTTPS.
 
 Para ver la salida de un servicio: `docker compose logs identidad`. Para detener todo sin borrar los datos: `docker compose down`.
 
@@ -101,6 +111,13 @@ Para ver la salida de un servicio: `docker compose logs identidad`. Para detener
 | `POST /acreditaciones` (3003) | Solo `credito`, con la clave de servicio | Evalúa los movimientos y firma la cuota máxima |
 | `GET /cliente/:token` (3002) | Cliente, con su enlace | Texto de la autorización, estado y QR |
 | `POST /cliente/:token/autorizacion` (3002) | Cliente, con su enlace | Autoriza o no |
+| `POST /cliente/:token/revocacion` (3002) | Cliente, con su enlace | Retira la autorización, solo antes de la propuesta |
+| `POST /cliente/:token/decision` (3002) | Cliente, con su enlace | Acepta o rechaza la propuesta |
+| `POST /evaluaciones/verificar` (3002) | Responsable de crédito | Lee el QR. Cada uno sirve una sola vez |
+| `GET /evaluaciones`, `GET /evaluaciones/:id` (3002) | Responsable de crédito | Solicitudes con el QR leído, la cuota máxima y la sugerencia |
+| `POST /evaluaciones/:id/propuestas` (3002) | Responsable de crédito | Registra la propuesta con su motivo. Corregirla crea otra versión |
+| `POST /solicitudes/:id/venta` (3002) | Asesor | Venta a crédito si el cliente aceptó, o con pago habitual |
+| `POST /solicitudes/:id/desistimiento` (3002) | Asesor | Cierra la solicitud sin venta |
 
 ## Pruebas
 
@@ -114,6 +131,8 @@ npm run test:integracion
 ```
 
 En `emisor/` y en `web/` no hay pruebas de integración con la base: `npm run lint` y `npm test`.
+
+En `app/`: `./gradlew testDebugUnitTest`.
 
 Las de integración usan la base `credimov_test` del mismo contenedor. Se crea una sola vez:
 
