@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { nombreEstado } from './estados.js'
+import LectorQr from './LectorQr.jsx'
 import { moneda } from './moneda.js'
 import './solicitud.css'
 
@@ -7,8 +8,10 @@ export default function Evaluaciones({ alListar, alVerificar }) {
   const [evaluaciones, setEvaluaciones] = useState(null)
   const [errorLista, setErrorLista] = useState('')
   const [contenido, setContenido] = useState('')
+  const [camara, setCamara] = useState(false)
   const [verificando, setVerificando] = useState(false)
   const [error, setError] = useState('')
+  const verificacionEnCurso = useRef(false)
 
   useEffect(() => {
     let vigente = true
@@ -20,23 +23,29 @@ export default function Evaluaciones({ alListar, alVerificar }) {
 
   // Si el QR es válido se abre la evaluación
   const verificar = useCallback(async (codigo) => {
+    if (verificacionEnCurso.current) return
+    setCamara(false)
+    setContenido(codigo)
     setError('')
     if (!codigo.trim()) {
       setError('Lee o pega el código del cliente.')
       return
     }
+    verificacionEnCurso.current = true
     setVerificando(true)
     try {
       await alVerificar(codigo.trim())
     } catch (fallo) {
       setError(fallo.message)
+    } finally {
+      verificacionEnCurso.current = false
       setVerificando(false)
     }
   }, [alVerificar])
 
   function enviar(evento) {
     evento.preventDefault()
-    if (!verificando) verificar(contenido)
+    verificar(contenido)
   }
 
   return (
@@ -45,8 +54,12 @@ export default function Evaluaciones({ alListar, alVerificar }) {
       <form className="enlace-cliente" onSubmit={enviar} aria-busy={verificando}>
         <h3>Leer el QR del cliente</h3>
         <p>El cliente lo tiene en su celular después de autorizar. Cada QR se puede leer una sola vez.</p>
+        {camara && <LectorQr alLeer={verificar} />}
+        <button type="button" className="boton-secundario" onClick={() => { setError(''); setCamara(!camara) }} disabled={verificando}>
+          {camara ? 'Cerrar cámara' : 'Usar la cámara'}
+        </button>
         <div className="solicitud-campo campo-codigo">
-          <label htmlFor="contenido">Código del cliente</label>
+          <label htmlFor="contenido">O pega aquí el código</label>
           <input
             id="contenido"
             value={contenido}
