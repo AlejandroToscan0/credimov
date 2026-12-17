@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { BancoModule } from './banco/banco.module';
 import { ClienteModule } from './cliente/cliente.module';
 import { opcionesBaseDatos } from './config/base-datos';
 import { EvaluacionModule } from './evaluacion/evaluacion.module';
@@ -13,6 +14,7 @@ import { VentasModule } from './ventas/ventas.module';
     HealthModule,
     SolicitudesModule,
     ClienteModule,
+    BancoModule,
     EvaluacionModule,
     VentasModule,
   ],

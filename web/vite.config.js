@@ -11,6 +11,8 @@ export default defineConfig(({ mode }) => {
   const proxy = {
     '/api/auth': identidad,
     '/api/cuentas': identidad,
+    // El portal del banco ficticio lo atiende el emisor
+    '/api/banco': servicio(entorno.VITE_EMISOR_URL || 'http://127.0.0.1:3003'),
     '/api': servicio(entorno.VITE_CREDITO_URL || 'http://127.0.0.1:3002'),
   }
 

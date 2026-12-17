@@ -14,8 +14,8 @@ import './app.css'
 // Qué pasa en cada paso y quién lo hace
 const EXPLICACION = [
   ['Asesor, en la web', 'Registra la compra y la cuota que pide el cliente.'],
-  ['Cliente, en su celular', 'Lee para qué se usan sus datos y decide si autoriza.'],
-  ['Cliente, en su celular', 'Recibe un QR que solo lleva su cuota máxima.'],
+  ['Cliente, desde su banco', 'Lee para qué se usan sus datos y decide si autoriza.'],
+  ['Cliente, desde su banco', 'Recibe un QR que solo lleva su cuota máxima.'],
   ['Responsable de crédito, en la web', 'Lee el QR y propone crédito completo, parcial o ninguno.'],
   ['Cliente y asesor', 'El cliente acepta o no, y el asesor registra la venta.'],
 ]
@@ -123,7 +123,10 @@ export default function App({
         <div className="contenedor">
           <h1>CrediMov</h1>
           <p>Crédito completo o parcial en la misma visita, con los movimientos que el cliente autoriza.</p>
-          <a className="boton" href="/ingreso">Ingresar al sistema</a>
+          <div className="portada-acciones">
+            <a className="boton" href="/ingreso">Ingresar al sistema</a>
+            <a className="boton-claro" href="/banco">Soy cliente, ir a mi banco</a>
+          </div>
         </div>
       </header>
 

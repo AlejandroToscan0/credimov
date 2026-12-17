@@ -24,7 +24,19 @@ data class Estado(
     val error: String? = null,
     // Se quita solo cuando el servidor vuelve a responder
     val errorConexion: String? = null,
+    val banco: SesionBanco? = null,
 )
+
+// La sesión del banco vive solo mientras la app está abierta, no se guarda
+data class SesionBanco(
+    val sesion: String,
+    val cuenta: Cuenta,
+    val almacen: Almacen? = null,
+    // Id de la solicitud que el cliente tiene abierta
+    val elegida: String? = null,
+) {
+    val vista: Vista? get() = almacen?.solicitudes?.find { it.id == elegida }?.vista
+}
 
 class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
     private val guardado = app.getSharedPreferences("credimov", Context.MODE_PRIVATE)
@@ -41,10 +53,36 @@ class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
         while (true) {
             val actual = _estado.value
             val paso = actual.vista?.let(::pasoDe)
-            if (actual.token != null && !actual.ocupado && (paso == null || paso.esperaAlAlmacen)) {
-                consultar(actual.token)
+            if (!actual.ocupado) {
+                if (actual.banco != null) {
+                    consultarBanco(actual.banco.sesion)
+                } else if (actual.token != null && (paso == null || paso.esperaAlAlmacen)) {
+                    consultar(actual.token)
+                }
             }
             delay(CADA_MS)
+        }
+    }
+
+    fun entrarAlBanco(cedula: String, clave: String) = trabajar {
+        val sesion = BancoApi(servidor).ingresar(cedula.trim(), clave)
+        val cuenta = BancoApi(servidor, sesion).consultarCuenta()
+        _estado.update { it.copy(banco = SesionBanco(sesion, cuenta)) }
+    }
+
+    fun elegir(id: String?) {
+        _estado.update { it.copy(banco = it.banco?.copy(elegida = id), error = null) }
+    }
+
+    fun salirDelBanco() {
+        val sesion = _estado.value.banco?.sesion ?: return
+        _estado.update { it.copy(banco = null, error = null, errorConexion = null) }
+        viewModelScope.launch {
+            try {
+                BancoApi(servidor, sesion).salir()
+            } catch (_: ErrorApi) {
+                // Si no se pudo avisar, la sesión vence sola a los 15 minutos
+            }
         }
     }
 
@@ -61,11 +99,11 @@ class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
 
     fun actualizar() = ejecutar { }
 
-    fun responder(autoriza: Boolean) = ejecutar { responder(it, autoriza) }
+    fun responder(autoriza: Boolean) = ejecutar { responder(autoriza) }
 
-    fun revocar() = ejecutar { revocar(it) }
+    fun revocar() = ejecutar { revocar() }
 
-    fun decidir(acepta: Boolean) = ejecutar { decidir(it, acepta) }
+    fun decidir(acepta: Boolean) = ejecutar { decidir(acepta) }
 
     fun salir() {
         guardado.edit { remove("token") }
@@ -82,26 +120,60 @@ class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
         _estado.update { it.copy(error = "Sin permiso para la cámara. Puedes pegar el código.") }
     }
 
-    // Hace la acción y después trae cómo quedó la solicitud
-    private fun ejecutar(accion: suspend ClienteApi.(String) -> Unit) {
-        val token = _estado.value.token ?: return
+    private val servidor get() = _estado.value.servidor
+
+    // Hace la acción donde corresponda: en el banco o con el enlace del almacén
+    private fun ejecutar(accion: suspend AccesoSolicitud.() -> Unit) = trabajar {
+        val banco = _estado.value.banco
+        val token = _estado.value.token
+        when {
+            banco?.elegida != null -> BancoApi(servidor, banco.sesion).solicitud(banco.elegida).accion()
+            token != null -> ClienteApi(servidor, token).accion()
+        }
+    }
+
+    // Un pedido a la vez. Al terminar trae cómo quedó la solicitud.
+    private fun trabajar(trabajo: suspend () -> Unit) {
         if (_estado.value.ocupado) return
         _estado.update { it.copy(ocupado = true, error = null) }
         viewModelScope.launch {
             val fallo = try {
-                ClienteApi(_estado.value.servidor).accion(token)
+                trabajo()
                 null
             } catch (error: ErrorApi) {
                 error.message
             }
-            consultar(token)
-            _estado.update { it.copy(ocupado = false, error = fallo) }
+            val actual = _estado.value
+            if (actual.banco != null) {
+                consultarBanco(actual.banco.sesion)
+            } else if (actual.token != null) {
+                consultar(actual.token)
+            }
+            _estado.update { it.copy(ocupado = false, error = fallo ?: it.error) }
+        }
+    }
+
+    private suspend fun consultarBanco(sesion: String) {
+        try {
+            val almacen = BancoApi(servidor, sesion).consultarSolicitudes()
+            _estado.update { actual ->
+                if (actual.banco?.sesion != sesion) return@update actual
+                actual.copy(banco = actual.banco.copy(almacen = almacen), errorConexion = null)
+            }
+        } catch (error: ErrorApi) {
+            _estado.update { actual ->
+                when {
+                    actual.banco?.sesion != sesion -> actual
+                    error.codigo == 401 -> actual.copy(banco = null, error = error.message, errorConexion = null)
+                    else -> actual.copy(errorConexion = error.message)
+                }
+            }
         }
     }
 
     private suspend fun consultar(token: String) {
         val resultado = try {
-            Result.success(ClienteApi(_estado.value.servidor).consultar(token))
+            Result.success(ClienteApi(servidor, token).consultar())
         } catch (error: ErrorApi) {
             Result.failure(error)
         }

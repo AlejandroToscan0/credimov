@@ -11,7 +11,7 @@ export function leerRecorrido({ estado, propuesta, qrLeido = false, rol }) {
 
   switch (estado) {
     case 'pendiente_autorizacion':
-      return { paso: 1, tono: 'espera', titulo: CLIENTE, detalle: 'Tiene que leer el QR del enlace con su celular y decidir si autoriza.' }
+      return { paso: 1, tono: 'espera', titulo: CLIENTE, detalle: 'La solicitud ya llegó a su banco. Tiene que entrar desde su celular y decidir si autoriza.' }
     case 'autorizada':
       return qrLeido
         ? { paso: 3, tono: 'espera', titulo: responsable, detalle: 'El QR ya fue leído. Falta registrar la propuesta.' }

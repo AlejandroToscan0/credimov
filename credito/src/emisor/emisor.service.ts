@@ -53,7 +53,7 @@ export class EmisorService {
 
   // Los valores los fija la gerencia en la tabla parametro. El emisor no usa
   // esta base, por eso viajan en la petición.
-  private async leerReglas() {
+  async leerReglas() {
     return {
       porcentajeCuotaMaxima: await this.parametros.obtenerNumero(
         'porcentaje_cuota_maxima',

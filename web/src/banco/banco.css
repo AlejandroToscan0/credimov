@@ -1,0 +1,114 @@
+/* El banco usa los mismos componentes con otros colores, para que se note que
+   no es el sistema del almacén */
+.banco {
+  --azul-credimov: #0a5c4a;
+  --azul-oscuro: #063f35;
+  --azul-suave: #e0f1ec;
+  --ambar: #c6e86b;
+  --texto: #10302a;
+  --texto-suave: #45605a;
+  min-height: 100vh;
+  color: var(--texto);
+  background: #f3f8f6;
+}
+
+.inicio-banco {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 1.5rem;
+}
+
+.inicio-banco .tarjeta {
+  margin: 0;
+}
+
+.saldo {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.saldo .total dd {
+  font-size: clamp(2.25rem, 6vw, 3.25rem);
+}
+
+.cuentas-mes {
+  margin: 0;
+}
+
+.cuentas-mes > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--borde);
+}
+
+.cuentas-mes dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cuentas-mes .resultado {
+  align-items: baseline;
+  border: 0;
+  font-weight: 700;
+}
+
+.cuentas-mes .resultado dd {
+  color: var(--azul-credimov);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.solicitudes-banco {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.solicitudes-banco button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  color: inherit;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.solicitudes-banco button:hover {
+  background: var(--azul-suave);
+}
+
+.solicitudes-banco .te-toca {
+  border: 2px solid var(--azul-credimov);
+}
+
+.solicitudes-banco small {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.tabla .entra {
+  color: #0b6b60;
+  font-weight: 600;
+}
+
+@media (max-width: 46rem) {
+  .inicio-banco {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
