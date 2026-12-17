@@ -1,8 +1,40 @@
-import AutorizacionCliente from './AutorizacionCliente.jsx'
+import ActivarCuenta from './ActivarCuenta.jsx'
+import Cuentas from './Cuentas.jsx'
+import DetalleSolicitud from './DetalleSolicitud.jsx'
 import Ingreso from './Ingreso.jsx'
-import MenuRol from './MenuRol.jsx'
+import MenuRol, { inicioDe } from './MenuRol.jsx'
 import SolicitudNueva from './SolicitudNueva.jsx'
+import Solicitudes from './Solicitudes.jsx'
 import './app.css'
+
+const RUTA_DETALLE = /^\/solicitudes\/([0-9a-f-]{36})$/
+
+// Lo que cada rol puede abrir. El permiso real lo revisa la API en cada petición.
+function Pantalla({ rol, ruta, acciones, enlaceReciente }) {
+  if (rol === 'asesor') {
+    if (ruta === '/solicitudes') return <Solicitudes alListar={acciones.listarSolicitudes} />
+    if (ruta === '/solicitudes/nueva') return <SolicitudNueva alRegistrar={acciones.registrarSolicitud} />
+    const id = RUTA_DETALLE.exec(ruta)?.[1]
+    if (id) {
+      return (
+        <DetalleSolicitud
+          key={id}
+          id={id}
+          enlaceInicial={enlaceReciente?.id === id ? enlaceReciente.enlaceCliente : ''}
+          alConsultar={acciones.consultarSolicitud}
+          alRenovarEnlace={acciones.renovarEnlace}
+        />
+      )
+    }
+  }
+  if (rol === 'responsableCredito' && ruta === '/evaluacion') {
+    return <p className="aviso">Todavía no hay solicitudes para evaluar.</p>
+  }
+  if (rol === 'administrador' && ruta === '/cuentas') {
+    return <Cuentas alListar={acciones.listarCuentas} alCrear={acciones.crearCuenta} alCambiarEstado={acciones.cambiarEstadoCuenta} />
+  }
+  return <p>Esta página no está en tu menú. <a href={inicioDe(rol)}>Ir al inicio</a></p>
+}
 
 export default function App({
   ruta = '/',
@@ -13,13 +45,15 @@ export default function App({
   mensajeIngreso,
   enviandoIngreso,
   alCambiarUsuario,
-  alRegistrarSolicitud,
-  solicitudParaAutorizar,
-  alAutorizarMovimientos,
+  acciones = {},
+  enlaceReciente,
 }) {
+  if (ruta === '/activar') {
+    return <ActivarCuenta alActivar={acciones.activarCuenta} alReenviar={acciones.reenviarCodigo} />
+  }
+
   if (ruta !== '/') {
-    const rol = sesion?.rol
-    if (rol !== 'asesor' && rol !== 'responsableCredito') {
+    if (!sesion || inicioDe(sesion.rol) === '/ingreso') {
       return (
         <Ingreso
           alIngresar={alIngresar}
@@ -33,16 +67,12 @@ export default function App({
 
     return (
       <main className="contenedor contenido">
-        <h1>CrediMov</h1>
-        <MenuRol rol={rol} ruta={ruta} />
-        {alSalir && <button type="button" onClick={alSalir}>Cerrar sesión</button>}
-        {rol === 'asesor' && ruta === '/solicitudes/nueva' && <SolicitudNueva alRegistrar={alRegistrarSolicitud} />}
-        {rol === 'asesor' && ruta === '/solicitudes/autorizacion' && (
-          <AutorizacionCliente
-            solicitud={solicitudParaAutorizar}
-            alAutorizar={alAutorizarMovimientos}
-          />
-        )}
+        <div className="barra">
+          <h1>CrediMov</h1>
+          {alSalir && <button type="button" className="boton-secundario" onClick={alSalir}>Cerrar sesión</button>}
+        </div>
+        <MenuRol rol={sesion.rol} ruta={ruta} />
+        <Pantalla rol={sesion.rol} ruta={ruta} acciones={acciones} enlaceReciente={enlaceReciente} />
       </main>
     )
   }
@@ -69,11 +99,11 @@ export default function App({
             </li>
             <li>
               <h3>Autorización</h3>
-              <p>El cliente decide si autoriza revisar un resumen de sus movimientos.</p>
+              <p>El cliente decide desde su celular si autoriza revisar sus movimientos.</p>
             </li>
             <li>
               <h3>Propuesta</h3>
-              <p>El responsable de crédito revisa el resumen autorizado y registra su propuesta.</p>
+              <p>El almacén solo recibe la cuota máxima firmada. Con ella el responsable de crédito registra su propuesta.</p>
             </li>
           </ol>
         </section>

@@ -31,7 +31,8 @@ export default function Ingreso({ alIngresar, alCambiarUsuario, cuentaBloqueada 
           {!alIngresar && <p>El ingreso estará disponible cuando se conecte la API.</p>}
         </form>
 
-        <a href="/">Volver a CrediMov</a>
+        <p><a href="/activar">Activar una cuenta nueva</a></p>
+        <p><a href="/">Volver a CrediMov</a></p>
       </section>
     </main>
   )

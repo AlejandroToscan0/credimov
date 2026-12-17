@@ -42,12 +42,12 @@
   font: inherit;
 }
 
-.ingreso-formulario button {
+.ingreso-formulario button[type='submit'] {
   color: var(--superficie);
   background: var(--azul-credimov);
 }
 
-.ingreso-formulario button:disabled {
+.ingreso-formulario button[type='submit']:disabled {
   color: var(--texto);
   background: var(--fondo-aviso);
 }

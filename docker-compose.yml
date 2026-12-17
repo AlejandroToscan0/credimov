@@ -60,6 +60,17 @@ services:
       db:
         condition: service_healthy
 
+  # Hace de banco: no usa la base y es el único con la clave privada
+  emisor:
+    build: ./emisor
+    environment:
+      EMISOR_CLAVE_SERVICIO: ${EMISOR_CLAVE_SERVICIO}
+      EMISOR_CLAVE_PRIVADA: /claves/emisor_privada.pem
+    volumes:
+      - ./claves/emisor_privada.pem:/claves/emisor_privada.pem:ro
+    ports:
+      - "127.0.0.1:3003:3003"
+
   # API anterior. Se quita cuando la web use solo los servicios nuevos.
   api:
     build: ./api

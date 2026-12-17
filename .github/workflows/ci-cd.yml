@@ -89,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        servicio: [identidad, credito]
+        servicio: [identidad, credito, emisor]
     defaults:
       run:
         working-directory: ${{ matrix.servicio }}
