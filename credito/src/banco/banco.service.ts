@@ -1,13 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { Bitacora, RECHAZADO } from '../bitacora/bitacora.entity';
 import { ClienteService } from '../cliente/cliente.service';
+import { resumirToken } from '../cliente/enlace';
 import { Autorizacion } from '../cliente/entities/autorizacion.entity';
 import { EmisorService } from '../emisor/emisor.service';
 
 const MAXIMO = 10;
 
-// Lo que el banco puede hacer por un cliente que ya entró con su clave. Las
-// reglas son las mismas del enlace, aquí solo cambia cómo se lo identifica.
+// Lo que el banco puede hacer por un cliente que ya entró con su clave
 @Injectable()
 export class BancoService {
   constructor(
@@ -29,10 +34,38 @@ export class BancoService {
       solicitudes: await Promise.all(
         autorizaciones.map(async (autorizacion) => ({
           id: autorizacion.idSolicitud,
-          ...(await this.cliente.consultar(autorizacion)),
+          ...(await this.cliente.consultar(autorizacion.enlaceHash)),
         })),
       ),
     };
+  }
+
+  // El QR del asesor solo sirve dentro de la cuenta del titular. Tenerlo no da
+  // permiso para autorizar por otra persona.
+  async abrirEnlace(cedula: string, token: string) {
+    const autorizacion = await this.db.manager.findOne(Autorizacion, {
+      where: { enlaceHash: resumirToken(token) },
+      relations: { solicitud: { cliente: true } },
+    });
+    if (!autorizacion) {
+      throw new NotFoundException(
+        'Ese QR ya no sirve. Pide al asesor que te muestre uno nuevo.',
+      );
+    }
+    const { idSolicitud, solicitud } = autorizacion;
+    if (solicitud.cliente.identificacion !== cedula) {
+      await this.db.manager.insert(Bitacora, {
+        idUsuario: null,
+        idSolicitud,
+        accion: 'abrir_enlace',
+        resultado: RECHAZADO,
+        detalle: 'La cuenta del banco es de otra persona',
+      });
+      throw new ForbiddenException(
+        'Esta solicitud está a nombre de otra persona. Pide al asesor que revise la cédula.',
+      );
+    }
+    return { id: idSolicitud };
   }
 
   async responder(cedula: string, id: string, autoriza: boolean) {
@@ -58,6 +91,6 @@ export class BancoService {
       order: { fechaEnvio: 'DESC' },
     });
     if (!autorizacion) throw new NotFoundException('La solicitud no existe');
-    return autorizacion;
+    return autorizacion.enlaceHash;
   }
 }

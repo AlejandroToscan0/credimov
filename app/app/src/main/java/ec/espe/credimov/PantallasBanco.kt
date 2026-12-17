@@ -73,7 +73,7 @@ fun IngresoBanco(estado: Estado, acciones: Acciones, volver: () -> Unit) {
 }
 
 @Composable
-fun InicioBanco(banco: SesionBanco, error: String?, acciones: Acciones) {
+fun InicioBanco(banco: SesionBanco, error: String?, ocupado: Boolean, acciones: Acciones) {
     val cuenta = banco.cuenta
     Titulo("Hola, ${cuenta.titular.substringBefore(' ')}")
     Aviso(error)
@@ -85,9 +85,31 @@ fun InicioBanco(banco: SesionBanco, error: String?, acciones: Acciones) {
         solicitudes.isEmpty() -> Nota("No tienes solicitudes. Cuando un almacén registre una con tu cédula, aparece aquí.")
         else -> solicitudes.forEach { FilaSolicitud(it) { acciones.elegir(it.id) } }
     }
+    LeerQrAsesor(ocupado, acciones)
     Capacidad(cuenta, banco.almacen)
     Movimientos(cuenta.movimientos)
     BotonSecundario("Cerrar sesión", onClick = acciones.salirDelBanco)
+}
+
+// Va dentro de la cuenta para que la solicitud se abra solo si es del titular
+@Composable
+private fun LeerQrAsesor(ocupado: Boolean, acciones: Acciones) {
+    var codigo by rememberSaveable { mutableStateOf("") }
+    var conCodigo by rememberSaveable { mutableStateOf(false) }
+
+    BotonSecundario(if (ocupado) "Abriendo…" else "Leer QR del almacén", !ocupado, acciones.leerQr)
+    if (conCodigo) {
+        OutlinedTextField(
+            value = codigo,
+            onValueChange = { codigo = it },
+            label = { Text("Código del asesor") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        BotonSecundario("Abrir con el código", !ocupado && codigo.isNotBlank()) { acciones.abrir(codigo) }
+    } else {
+        TextButton(onClick = { conCodigo = true }) { Text("La cámara no funciona") }
+    }
 }
 
 @Composable
