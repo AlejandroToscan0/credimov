@@ -1,0 +1,96 @@
+# Levanta PostgreSQL 17, Mailpit y los servicios. Las claves se leen del .env
+# (node scripts/preparar-entorno.mjs lo crea con valores propios)
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - datos:/var/lib/postgresql/data
+      # Crea las tablas y carga los parámetros la primera vez (docker compose down -v para repetir)
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  # Recibe los correos de prueba. Se leen en http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  identidad:
+    build: ./identidad
+    environment:
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      OTP_PEPPER: ${OTP_PEPPER}
+      SMTP_HOST: mailpit
+      ADMIN_USERNAME: ${ADMIN_USERNAME}
+      ADMIN_CLAVE: ${ADMIN_CLAVE}
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  credito:
+    build: ./credito
+    environment:
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      CIFRADO_CLAVE: ${CIFRADO_CLAVE}
+      EMISOR_URL: http://emisor:3003
+      EMISOR_CLAVE_SERVICIO: ${EMISOR_CLAVE_SERVICIO}
+      EMISOR_CLAVE_PUBLICA: /claves/emisor_publica.pem
+    volumes:
+      # Con la pública solo se puede comprobar la firma del QR
+      - ./claves/emisor_publica.pem:/claves/emisor_publica.pem:ro
+    ports:
+      - "3002:3002"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Hace de banco: no usa la base y es el único con la clave privada
+  emisor:
+    build: ./emisor
+    environment:
+      EMISOR_CLAVE_SERVICIO: ${EMISOR_CLAVE_SERVICIO}
+      EMISOR_CLAVE_PRIVADA: /claves/emisor_privada.pem
+    volumes:
+      - ./claves/emisor_privada.pem:/claves/emisor_privada.pem:ro
+    ports:
+      - "127.0.0.1:3003:3003"
+
+  # API anterior. Se quita cuando la web use solo los servicios nuevos.
+  api:
+    build: ./api
+    environment:
+      PORT: ${PORT:-3000}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  datos:
