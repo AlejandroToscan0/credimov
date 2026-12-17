@@ -1,5 +1,7 @@
 -- CrediMov · modelo de datos (issue #8)
--- Sale de CrediMov_DER.sql (PowerDesigner). Mismas 11 tablas, columnas y claves.
+-- Sale de CrediMov_DER.sql (PowerDesigner). Son las 11 tablas del DER más lo que se
+-- agregó después: verificacion_usuario, autorizacion.enlace_hash y la secuencia del
+-- número de solicitud (ver docs/cambios-modelo.md).
 -- Lo único que se agrega son valores por defecto (uuid, fechas y banderas) para que
 -- la API no tenga que mandar todo en cada insert.
 -- Se ejecuta solo la primera vez que se crea el volumen de PostgreSQL.
@@ -63,6 +65,22 @@ create table usuario_rol (
 
 comment on table usuario_rol is 'Relación N a M entre usuario y rol; cada rol asignado se puede activar o desactivar.';
 
+create table verificacion_usuario (
+   id_verificacion        uuid             not null default gen_random_uuid(),
+   id_usuario             uuid             not null,
+   codigo_hash            varchar(64)      not null,
+   vence_en               timestamp        not null,
+   intentos               smallint         not null default 0,
+   usado                  boolean          not null default false,
+   fecha_creacion         timestamp        not null default now(),
+   constraint pk_verificacion_usuario primary key (id_verificacion)
+);
+
+comment on table verificacion_usuario is 'Códigos de 6 dígitos que se envían al correo para activar una cuenta.';
+comment on column verificacion_usuario.codigo_hash is 'HMAC-SHA-256 del código. El código nunca se guarda.';
+
+create index ix_verificacion_usuario on verificacion_usuario (id_usuario, fecha_creacion desc);
+
 -- R01 tiene cuenta
 alter table usuario
    add constraint fk_usuario_id_persona foreign key (id_persona)
@@ -81,7 +99,17 @@ alter table usuario_rol
       references rol (id_rol)
       on delete restrict on update restrict;
 
+-- R16 verifica su correo con
+alter table verificacion_usuario
+   add constraint fk_verificacion_usuario_id_usuario foreign key (id_usuario)
+      references usuario (id_usuario)
+      on delete restrict on update restrict;
+
 /* ===================== Proceso de crédito ===================== */
+
+-- Número visible de la solicitud (SOL-000001). Con la secuencia no se repite
+-- aunque dos asesores registren al mismo tiempo.
+create sequence solicitud_numero_seq;
 
 create table solicitud (
    id_solicitud           uuid             not null default gen_random_uuid(),
@@ -114,15 +142,18 @@ create table autorizacion (
    estado                 varchar(20)      not null,
    version_texto          varchar(10)      not null,
    celular                varchar(15)      not null,
+   enlace_hash            varchar(64)      not null,
    fecha_envio            timestamp        not null default now(),
    fecha_respuesta        timestamp        null,
    vence_en               timestamp        null,
    fecha_revocacion       timestamp        null,
-   constraint pk_autorizacion primary key (id_autorizacion)
+   constraint pk_autorizacion primary key (id_autorizacion),
+   constraint ak_autorizacion_enlace_hash unique (enlace_hash)
 );
 
 comment on table autorizacion is 'Autorización que el cliente da desde su celular para una solicitud.';
 comment on column autorizacion.vence_en is 'Fin de la vigencia (parámetro vigencia_autorizacion_horas).';
+comment on column autorizacion.enlace_hash is 'SHA-256 del enlace del cliente. El enlace completo no se guarda.';
 
 create table acreditacion (
    id_acreditacion        uuid             not null default gen_random_uuid(),
@@ -300,10 +331,12 @@ insert into rol (nombre, descripcion) values
 
 insert into parametro (clave, valor, descripcion) values
    ('porcentaje_cuota_maxima', '40', 'Porcentaje del disponible mensual que puede ir a la cuota (RN-01)'),
-   ('meses_requeridos', '3', 'Meses completos de movimientos para evaluar (RN-02)'),
+   ('meses_requeridos', '3', 'Meses completos de movimientos para evaluar (RN-05)'),
    ('porcentaje_minimo_parcial', '50', 'Parte de la cuota pedida que debe cubrir la máxima para sugerir crédito parcial (RN-03)'),
    ('redondeo_parcial', '50', 'Múltiplo al que se redondea hacia abajo el monto del crédito parcial (RN-03)'),
-   ('porcentaje_variacion_maxima', '30', 'Variación de ingresos entre meses que manda el caso a revisión (RN-04)'),
-   ('vigencia_autorizacion_horas', '24', 'Horas que dura la autorización del cliente'),
+   ('porcentaje_variacion_maxima', '30', 'Variación de ingresos entre meses que manda el caso a revisión (RN-05)'),
+   ('vigencia_autorizacion_horas', '24', 'Horas que dura la autorización del cliente (RN-06)'),
    ('intentos_login', '5', 'Intentos fallidos seguidos antes de bloquear la cuenta'),
-   ('minutos_bloqueo', '15', 'Minutos que dura el bloqueo de la cuenta');
+   ('minutos_bloqueo', '15', 'Minutos que dura el bloqueo de la cuenta'),
+   ('minutos_codigo', '10', 'Minutos que dura el código de verificación del correo'),
+   ('intentos_codigo', '5', 'Intentos que admite cada código de verificación');

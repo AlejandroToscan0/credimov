@@ -3,18 +3,36 @@ import test from 'node:test'
 import { calcularMontos } from '../src/calculoSolicitud.js'
 
 test('resta la entrada y divide el monto entre los meses sin intereses', () => {
+  // Arrange
   const compra = { precio: '1250', entrada: '50', plazo: '12' }
-  assert.deepEqual(calcularMontos(compra), { monto: 120000, cuota: 10000 })
+
+  // Act
+  const resultado = calcularMontos(compra)
+
+  // Assert
+  assert.deepEqual(resultado, { monto: 120000, cuota: 10000 })
 })
 
 test('acepta una entrada de cero y redondea la cuota al centavo', () => {
+  // Arrange
   const compra = { precio: '100', entrada: '0', plazo: '3' }
-  assert.deepEqual(calcularMontos(compra), { monto: 10000, cuota: 3333 })
+
+  // Act
+  const resultado = calcularMontos(compra)
+
+  // Assert
+  assert.deepEqual(resultado, { monto: 10000, cuota: 3333 })
 })
 
 test('conserva los centavos al restar importes con decimales', () => {
+  // Arrange
   const compra = { precio: '1.10', entrada: '.20', plazo: '2' }
-  assert.deepEqual(calcularMontos(compra), { monto: 90, cuota: 45 })
+
+  // Act
+  const resultado = calcularMontos(compra)
+
+  // Assert
+  assert.deepEqual(resultado, { monto: 90, cuota: 45 })
 })
 
 test('muestra el monto cuando aún falta el plazo o no es válido', () => {

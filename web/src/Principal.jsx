@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import App from './App.jsx'
-import { ErrorIngreso, ErrorSolicitud, iniciarSesion, registrarSolicitud } from './clienteApi.js'
+import * as api from './clienteApi.js'
+import { MINUTOS_INACTIVIDAD, vigilarInactividad } from './inactividad.js'
+import { inicioDe } from './MenuRol.jsx'
 
 export default function Principal() {
   const [ruta, setRuta] = useState(window.location.pathname)
   const [sesion, setSesion] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [mensaje, setMensaje] = useState('')
-  const [solicitudParaAutorizar, setSolicitudParaAutorizar] = useState(null)
+  const [enlaceReciente, setEnlaceReciente] = useState(null)
   const [bloqueadoHasta, setBloqueadoHasta] = useState(null)
   const envioEnCurso = useRef(false)
-  const sesionActiva = useRef(null)
 
   useEffect(() => {
     const actualizarRuta = () => setRuta(window.location.pathname)
@@ -25,11 +26,67 @@ export default function Principal() {
     return () => window.clearTimeout(temporizador)
   }, [bloqueadoHasta])
 
-  function navegar(destino) {
+  const navegar = useCallback((destino) => {
     if (destino === window.location.pathname) return
     window.history.pushState(null, '', destino)
     setRuta(destino)
-  }
+  }, [])
+
+  const salir = useCallback((aviso = '') => {
+    setSesion(null)
+    setEnlaceReciente(null)
+    setMensaje(aviso)
+    navegar('/ingreso')
+  }, [navegar])
+
+  useEffect(() => {
+    if (!sesion) return
+    return vigilarInactividad(() => salir(`La sesión se cerró por ${MINUTOS_INACTIVIDAD} minutos sin actividad.`))
+  }, [sesion, salir])
+
+  const acciones = useMemo(() => {
+    // Agrega el token y, si la API ya no lo acepta, vuelve al ingreso
+    const conSesion = (funcion) => async (...datos) => {
+      try {
+        return await funcion(...datos, { token: sesion?.token })
+      } catch (error) {
+        if (error.estado === 401) salir(error.message)
+        throw error
+      }
+    }
+    const registrar = conSesion(api.registrarSolicitud)
+    const renovar = conSesion(api.renovarEnlace)
+    const verificar = conSesion(api.verificarQr)
+
+    return {
+      listarSolicitudes: conSesion(api.listarSolicitudes),
+      consultarSolicitud: conSesion(api.consultarSolicitud),
+      registrarVenta: conSesion(api.registrarVenta),
+      registrarDesistimiento: conSesion(api.registrarDesistimiento),
+      listarEvaluaciones: conSesion(api.listarEvaluaciones),
+      consultarEvaluacion: conSesion(api.consultarEvaluacion),
+      registrarPropuesta: conSesion(api.registrarPropuesta),
+      listarCuentas: conSesion(api.listarCuentas),
+      crearCuenta: conSesion(api.crearCuenta),
+      cambiarEstadoCuenta: conSesion(api.cambiarEstadoCuenta),
+      activarCuenta: (datos) => api.activarCuenta(datos),
+      reenviarCodigo: (correo) => api.reenviarCodigo(correo),
+      async renovarEnlace(id) {
+        const { enlaceCliente } = await renovar(id)
+        setEnlaceReciente({ id, enlaceCliente })
+        return { enlaceCliente }
+      },
+      async verificarQr(contenido) {
+        const { solicitud } = await verificar(contenido)
+        navegar(`/evaluacion/${solicitud.id}`)
+      },
+      async registrarSolicitud(valores) {
+        const solicitud = await registrar(valores)
+        setEnlaceReciente({ id: solicitud.id, enlaceCliente: solicitud.enlaceCliente })
+        navegar(`/solicitudes/${solicitud.id}`)
+      },
+    }
+  }, [sesion, salir, navegar])
 
   function seguirEnlace(evento) {
     if (evento.defaultPrevented || evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return
@@ -49,41 +106,18 @@ export default function Principal() {
     setEnviando(true)
     setMensaje('')
     try {
-      const nuevaSesion = await iniciarSesion(credenciales)
-      sesionActiva.current = nuevaSesion
+      const nuevaSesion = await api.iniciarSesion(credenciales)
       setSesion(nuevaSesion)
-      navegar(nuevaSesion.rol === 'asesor' ? '/solicitudes' : '/evaluacion')
+      navegar(inicioDe(nuevaSesion.rol))
     } catch (error) {
-      if (error instanceof ErrorIngreso && error.bloqueadoHasta !== null) {
+      if (error instanceof api.ErrorIngreso && error.bloqueadoHasta !== null) {
         setBloqueadoHasta(error.bloqueadoHasta)
       } else {
-        setMensaje(error instanceof ErrorIngreso ? error.message : 'La API no está disponible. Vuelve a intentarlo.')
+        setMensaje(error instanceof api.ErrorIngreso ? error.message : 'La API no está disponible. Vuelve a intentarlo.')
       }
     } finally {
       envioEnCurso.current = false
       setEnviando(false)
-    }
-  }
-
-  function salir() {
-    sesionActiva.current = null
-    setSesion(null)
-    setSolicitudParaAutorizar(null)
-    navegar('/ingreso')
-  }
-
-  async function registrar(valores) {
-    const sesionDeEnvio = sesion
-    try {
-      const solicitud = await registrarSolicitud(valores, { token: sesionDeEnvio.token })
-      if (sesionActiva.current === sesionDeEnvio) setSolicitudParaAutorizar(solicitud)
-      return solicitud
-    } catch (error) {
-      if (sesionActiva.current === sesionDeEnvio && error instanceof ErrorSolicitud && error.estado === 401) {
-        salir()
-        setMensaje(error.message)
-      }
-      throw error
     }
   }
 
@@ -98,13 +132,13 @@ export default function Principal() {
         ruta={ruta}
         sesion={sesion}
         alIngresar={ingresar}
-        alSalir={salir}
+        alSalir={() => salir()}
         enviandoIngreso={enviando}
         cuentaBloqueada={bloqueadoHasta !== null}
         mensajeIngreso={mensaje}
         alCambiarUsuario={limpiarAvisoIngreso}
-        alRegistrarSolicitud={sesion?.rol === 'asesor' ? registrar : undefined}
-        solicitudParaAutorizar={solicitudParaAutorizar}
+        acciones={acciones}
+        enlaceReciente={enlaceReciente}
       />
     </div>
   )
