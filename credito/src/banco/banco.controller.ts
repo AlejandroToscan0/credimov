@@ -13,6 +13,7 @@ import { DecidirPropuestaDto } from '../cliente/dto/decidir-propuesta.dto';
 import { ResponderAutorizacionDto } from '../cliente/dto/responder-autorizacion.dto';
 import { BancoService } from './banco.service';
 import { ClaveServicioGuard } from './clave-servicio.guard';
+import { AbrirEnlaceDto } from './dto/abrir-enlace.dto';
 
 // La cédula va en una cabecera para que no quede escrita en las direcciones
 const CEDULA = 'x-cliente-cedula';
@@ -25,6 +26,12 @@ export class BancoController {
   @Get()
   listar(@Headers(CEDULA) cedula = '') {
     return this.banco.listar(cedula);
+  }
+
+  @Post('enlace')
+  @HttpCode(200)
+  abrirEnlace(@Headers(CEDULA) cedula = '', @Body() { token }: AbrirEnlaceDto) {
+    return this.banco.abrirEnlace(cedula, token);
   }
 
   @Post(':id/autorizacion')

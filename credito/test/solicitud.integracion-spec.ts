@@ -49,6 +49,7 @@ describe('Proceso de crédito con PostgreSQL', () => {
   let tokenAsesor: string;
   let tokenOtroAsesor: string;
   let tokenResponsable: string;
+  const titulares = new Map<string, string>();
 
   const http = () => request(app.getHttpServer());
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -66,19 +67,38 @@ describe('Proceso de crédito con PostgreSQL', () => {
       .set(bearer(tokenAsesor))
       .send({ ...datos, ...cambios })
       .expect(201);
-    return respuesta.body as Registrada;
+    const solicitud = respuesta.body as Registrada;
+    titulares.set(solicitud.enlaceCliente, { ...datos, ...cambios }.cedula);
+    return solicitud;
+  };
+  // El cliente siempre llega desde su banco, con la cédula de su sesión
+  const desdeBanco = (cedula: string, clave?: string) => ({
+    'x-clave-servicio': clave ?? process.env.EMISOR_CLAVE_SERVICIO ?? '',
+    'x-cliente-cedula': cedula,
+  });
+  const abrir = (enlace: string, cedula: string) =>
+    http()
+      .post('/banco/solicitudes/enlace')
+      .set(desdeBanco(cedula))
+      .send({ token: tokenDe(enlace) });
+  const enviar = (id: string, accion: string, cuerpo: object, cedula: string) =>
+    http()
+      .post(`/banco/solicitudes/${id}/${accion}`)
+      .set(desdeBanco(cedula))
+      .send(cuerpo);
+  // Lee el QR del asesor dentro de su cuenta y después responde
+  const actuar = async (enlace: string, accion: string, cuerpo = {}) => {
+    const cedula = titulares.get(enlace) ?? datos.cedula;
+    const abierto = await abrir(enlace, cedula);
+    if (abierto.status !== 200) return abierto;
+    const { id } = abierto.body as { id: string };
+    return enviar(id, accion, cuerpo, cedula);
   };
   const responder = (enlace: string, autoriza: unknown) =>
-    http()
-      .post(`/cliente/${tokenDe(enlace)}/autorizacion`)
-      .send({ autoriza });
-
+    actuar(enlace, 'autorizacion', { autoriza });
   const decidir = (enlace: string, acepta: boolean) =>
-    http()
-      .post(`/cliente/${tokenDe(enlace)}/decision`)
-      .send({ acepta });
-  const revocar = (enlace: string) =>
-    http().post(`/cliente/${tokenDe(enlace)}/revocacion`);
+    actuar(enlace, 'decision', { acepta });
+  const revocar = (enlace: string) => actuar(enlace, 'revocacion');
   const verificar = (contenido: string, token = tokenResponsable) =>
     http().post('/evaluaciones/verificar').set(bearer(token)).send({
       contenido,
@@ -229,16 +249,19 @@ describe('Proceso de crédito con PostgreSQL', () => {
     const solicitud = await registrar();
 
     const respuesta = await responder(solicitud.enlaceCliente, true);
-    const consulta = await http().get(
-      `/cliente/${tokenDe(solicitud.enlaceCliente)}`,
-    );
+    const consulta = await http()
+      .get('/banco/solicitudes')
+      .set(desdeBanco(datos.cedula));
 
     expect(respuesta.status).toBe(200);
     const { contenidoQr } = respuesta.body as { contenidoQr: string };
     expect(contenidoQr).toContain(`${solicitud.numero},272.00,3,`);
-    expect((consulta.body as { contenidoQr: string }).contenidoQr).toBe(
+    const { solicitudes } = consulta.body as {
+      solicitudes: Array<{ id: string; contenidoQr: string }>;
+    };
+    expect(solicitudes.find(({ id }) => id === solicitud.id)).toMatchObject({
       contenidoQr,
-    );
+    });
     expect((await estadoDe(solicitud.id)).estado).toBe('autorizada');
   });
 
@@ -302,7 +325,10 @@ describe('Proceso de crédito con PostgreSQL', () => {
   it('I08 rechaza un enlace inventado y una respuesta que no es sí o no', async () => {
     const solicitud = await registrar();
 
-    const inventado = await responder('CREDIMOV|ENLACE|inventado', true);
+    const inventado = await responder(
+      `CREDIMOV|ENLACE|${'x'.repeat(43)}`,
+      true,
+    );
     const sinFormato = await responder(solicitud.enlaceCliente, 'si');
 
     expect(inventado.status).toBe(404);
@@ -491,7 +517,7 @@ describe('Proceso de crédito con PostgreSQL', () => {
     await proponer(solicitud.id).expect(201);
 
     const segunda = await proponer(solicitud.id, { plazo: 6 });
-    await decidir(solicitud.enlaceCliente, true).expect(200);
+    expect((await decidir(solicitud.enlaceCliente, true)).status).toBe(200);
     const tercera = await proponer(solicitud.id, { plazo: 10 });
 
     expect((segunda.body as Evaluacion).propuesta).toMatchObject({
@@ -534,26 +560,22 @@ describe('Proceso de crédito con PostgreSQL', () => {
 
   describe('desde el banco del cliente', () => {
     const cedula = '0000000004';
-    const banco = (clave = process.env.EMISOR_CLAVE_SERVICIO ?? '') => ({
-      'x-clave-servicio': clave,
-      'x-cliente-cedula': cedula,
-    });
-    const enviar = (id: string, accion: string, cuerpo: object, de = cedula) =>
-      http()
-        .post(`/banco/solicitudes/${id}/${accion}`)
-        .set({ ...banco(), 'x-cliente-cedula': de })
-        .send(cuerpo);
 
     it('I23 el cliente autoriza y decide sin abrir el enlace', async () => {
       // Arrange
       const { id } = await registrar({ cedula });
 
       // Act
-      const autorizada = await enviar(id, 'autorizacion', { autoriza: true });
+      const autorizada = await enviar(
+        id,
+        'autorizacion',
+        { autoriza: true },
+        cedula,
+      );
       const { contenidoQr } = autorizada.body as { contenidoQr: string };
       await verificar(contenidoQr).expect(200);
       await proponer(id, { tipo: 'parcial', monto: 950 }).expect(201);
-      const decidida = await enviar(id, 'decision', { acepta: true });
+      const decidida = await enviar(id, 'decision', { acepta: true }, cedula);
 
       // Assert
       expect(decidida.body).toEqual({ decision: 'aceptada' });
@@ -574,10 +596,15 @@ describe('Proceso de crédito con PostgreSQL', () => {
       const ajena = await registrar();
 
       // Act
-      const lista = await http().get('/banco/solicitudes').set(banco());
-      const intento = await enviar(ajena.id, 'autorizacion', {
-        autoriza: true,
-      });
+      const lista = await http()
+        .get('/banco/solicitudes')
+        .set(desdeBanco(cedula));
+      const intento = await enviar(
+        ajena.id,
+        'autorizacion',
+        { autoriza: true },
+        cedula,
+      );
 
       // Assert
       const { solicitudes } = lista.body as { solicitudes: { id: string }[] };
@@ -591,14 +618,31 @@ describe('Proceso de crédito con PostgreSQL', () => {
       // Act
       const respuesta = await http()
         .get('/banco/solicitudes')
-        .set(banco('otra-clave'));
+        .set(desdeBanco(cedula, 'otra-clave'));
 
       // Assert
       expect(respuesta.status).toBe(401);
     });
+
+    it('I26 el QR del asesor no sirve sin sesión ni en la cuenta de otro', async () => {
+      // Arrange
+      const { id, enlaceCliente } = await registrar({ cedula });
+
+      // Act
+      const sinSesion = await http()
+        .post(`/cliente/${tokenDe(enlaceCliente)}/autorizacion`)
+        .send({ autoriza: true });
+      const deOtro = await abrir(enlaceCliente, '0000000001');
+      const delTitular = await abrir(enlaceCliente, cedula);
+
+      // Assert
+      expect([sinSesion.status, deOtro.status]).toEqual([404, 403]);
+      expect(delTitular.body).toEqual({ id });
+      expect((await estadoDe(id)).estado).toBe('pendiente_autorizacion');
+    });
   });
 
-  it('I26 si el emisor está apagado queda en revisión, no negada', async () => {
+  it('I27 si el emisor está apagado queda en revisión, no negada', async () => {
     const solicitud = await registrar();
     await new Promise((listo) => {
       emisor.close(listo);
@@ -613,7 +657,7 @@ describe('Proceso de crédito con PostgreSQL', () => {
     });
   });
 
-  it('I27 la bitácora guarda cada paso sin montos', async () => {
+  it('I28 la bitácora guarda cada paso sin montos', async () => {
     const filas = await db.query<
       Array<{ accion: string; resultado: string; detalle: string | null }>
     >('select accion, resultado, detalle from bitacora');
@@ -622,6 +666,7 @@ describe('Proceso de crédito con PostgreSQL', () => {
       filas.map(({ accion, resultado }) => `${accion}:${resultado}`),
     );
     expect([...pasos].sort()).toEqual([
+      'abrir_enlace:rechazado',
       'autorizar:permitido',
       'cerrar_solicitud:permitido',
       'emitir_acreditacion:permitido',
