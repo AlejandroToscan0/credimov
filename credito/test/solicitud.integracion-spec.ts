@@ -243,8 +243,9 @@ describe('Proceso de crédito con PostgreSQL', () => {
   });
 
   it('I04 la cuota queda cifrada y no hay movimientos en la base', async () => {
-    const filas = await db.query<Array<{ fila: string }>>(
-      'select acreditacion::text as fila from acreditacion',
+    const filas = await db.query<Array<{ cuota: string }>>(
+      `select cuota_maxima as cuota from acreditacion
+        where cuota_maxima is not null`,
     );
     const tablas = await db.query<Array<{ tabla: string }>>(
       `select table_name as tabla from information_schema.tables
@@ -252,7 +253,10 @@ describe('Proceso de crédito con PostgreSQL', () => {
     );
 
     expect(filas.length).toBeGreaterThan(0);
-    expect(filas[0].fila).not.toContain('272');
+    // Se mira solo esta columna: en la fila completa a veces sale un 272 por
+    // casualidad, en la hora o en un identificador
+    expect(filas[0].cuota).toMatch(/^[\w-]{16}\.[\w-]{22}\.[\w-]+$/);
+    expect(filas[0].cuota).not.toContain('272.00');
     expect(tablas.some(({ tabla }) => tabla.includes('movimiento'))).toBe(
       false,
     );
