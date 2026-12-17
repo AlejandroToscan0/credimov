@@ -4,6 +4,10 @@ const solicitud = {
   autorizada: 'Autorizada',
   sin_autorizacion: 'Sin autorización',
   en_revision: 'En revisión',
+  con_propuesta: 'Con propuesta',
+  venta_credito: 'Venta a crédito',
+  pago_habitual: 'Pago habitual',
+  desistida: 'Desistida',
 }
 
 const cuenta = { pendiente: 'Pendiente', activa: 'Activa', deshabilitada: 'Deshabilitada' }

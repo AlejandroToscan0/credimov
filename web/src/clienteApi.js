@@ -94,6 +94,29 @@ export const consultarSolicitud = (id, opciones) => llamar(`/solicitudes/${id}`,
 export const renovarEnlace = (id, opciones) =>
   llamar(`/solicitudes/${id}/enlace`, { ...opciones, metodo: 'POST' })
 
+export const registrarVenta = (id, datos, opciones) =>
+  llamar(`/solicitudes/${id}/venta`, { ...opciones, metodo: 'POST', datos })
+
+export const registrarDesistimiento = (id, opciones) =>
+  llamar(`/solicitudes/${id}/desistimiento`, { ...opciones, metodo: 'POST' })
+
+export const listarEvaluaciones = (opciones) => llamar('/evaluaciones', opciones)
+
+export const consultarEvaluacion = (id, opciones) => llamar(`/evaluaciones/${id}`, opciones)
+
+export const verificarQr = (contenido, opciones) =>
+  llamar('/evaluaciones/verificar', { ...opciones, metodo: 'POST', datos: { contenido } })
+
+export function registrarPropuesta(id, { tipo, monto, plazo, motivo }, opciones) {
+  const datos = {
+    tipo,
+    motivo: motivo.trim(),
+    ...(tipo === 'parcial' ? { monto: leerCentavos(monto) / 100 } : {}),
+    ...(tipo === 'no_recomendado' ? {} : { plazo: leerPlazo(plazo) }),
+  }
+  return llamar(`/evaluaciones/${id}/propuestas`, { ...opciones, metodo: 'POST', datos })
+}
+
 export const listarCuentas = (opciones) => llamar('/cuentas', opciones)
 
 export function crearCuenta(valores, opciones) {

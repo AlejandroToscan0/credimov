@@ -1,6 +1,8 @@
 import ActivarCuenta from './ActivarCuenta.jsx'
 import Cuentas from './Cuentas.jsx'
+import DetalleEvaluacion from './DetalleEvaluacion.jsx'
 import DetalleSolicitud from './DetalleSolicitud.jsx'
+import Evaluaciones from './Evaluaciones.jsx'
 import Ingreso from './Ingreso.jsx'
 import MenuRol, { inicioDe } from './MenuRol.jsx'
 import SolicitudNueva from './SolicitudNueva.jsx'
@@ -8,6 +10,7 @@ import Solicitudes from './Solicitudes.jsx'
 import './app.css'
 
 const RUTA_DETALLE = /^\/solicitudes\/([0-9a-f-]{36})$/
+const RUTA_EVALUACION = /^\/evaluacion\/([0-9a-f-]{36})$/
 
 // Lo que cada rol puede abrir. El permiso real lo revisa la API en cada petición.
 function Pantalla({ rol, ruta, acciones, enlaceReciente }) {
@@ -23,12 +26,18 @@ function Pantalla({ rol, ruta, acciones, enlaceReciente }) {
           enlaceInicial={enlaceReciente?.id === id ? enlaceReciente.enlaceCliente : ''}
           alConsultar={acciones.consultarSolicitud}
           alRenovarEnlace={acciones.renovarEnlace}
+          alVender={acciones.registrarVenta}
+          alDesistir={acciones.registrarDesistimiento}
         />
       )
     }
   }
-  if (rol === 'responsableCredito' && ruta === '/evaluacion') {
-    return <p className="aviso">Todavía no hay solicitudes para evaluar.</p>
+  if (rol === 'responsableCredito') {
+    if (ruta === '/evaluacion') return <Evaluaciones alListar={acciones.listarEvaluaciones} alVerificar={acciones.verificarQr} />
+    const id = RUTA_EVALUACION.exec(ruta)?.[1]
+    if (id) {
+      return <DetalleEvaluacion key={id} id={id} alConsultar={acciones.consultarEvaluacion} alRegistrar={acciones.registrarPropuesta} />
+    }
   }
   if (rol === 'administrador' && ruta === '/cuentas') {
     return <Cuentas alListar={acciones.listarCuentas} alCrear={acciones.crearCuenta} alCambiarEstado={acciones.cambiarEstadoCuenta} />

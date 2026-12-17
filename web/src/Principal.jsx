@@ -56,10 +56,16 @@ export default function Principal() {
     }
     const registrar = conSesion(api.registrarSolicitud)
     const renovar = conSesion(api.renovarEnlace)
+    const verificar = conSesion(api.verificarQr)
 
     return {
       listarSolicitudes: conSesion(api.listarSolicitudes),
       consultarSolicitud: conSesion(api.consultarSolicitud),
+      registrarVenta: conSesion(api.registrarVenta),
+      registrarDesistimiento: conSesion(api.registrarDesistimiento),
+      listarEvaluaciones: conSesion(api.listarEvaluaciones),
+      consultarEvaluacion: conSesion(api.consultarEvaluacion),
+      registrarPropuesta: conSesion(api.registrarPropuesta),
       listarCuentas: conSesion(api.listarCuentas),
       crearCuenta: conSesion(api.crearCuenta),
       cambiarEstadoCuenta: conSesion(api.cambiarEstadoCuenta),
@@ -69,6 +75,10 @@ export default function Principal() {
         const { enlaceCliente } = await renovar(id)
         setEnlaceReciente({ id, enlaceCliente })
         return { enlaceCliente }
+      },
+      async verificarQr(contenido) {
+        const { solicitud } = await verificar(contenido)
+        navegar(`/evaluacion/${solicitud.id}`)
       },
       async registrarSolicitud(valores) {
         const solicitud = await registrar(valores)
