@@ -4,19 +4,25 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -26,12 +32,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,11 +51,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -54,21 +70,63 @@ import java.time.format.DateTimeFormatter
 import java.util.Currency
 import java.util.Locale
 
-// Los mismos colores de la web
-private val colores = lightColorScheme(
+// Los mismos colores y la misma letra de la web
+private val coloresAlmacen = lightColorScheme(
     primary = Color(0xFF1F4E79),
     onPrimary = Color.White,
-    background = Color(0xFFF4F7FA),
+    primaryContainer = Color(0xFF143654),
+    onPrimaryContainer = Color.White,
+    inversePrimary = Color(0xFFF6BD3A),
+    secondaryContainer = Color(0xFFE6EEF7),
+    onSecondaryContainer = Color(0xFF143654),
+    background = Color(0xFFF4F7FB),
     onBackground = Color(0xFF172B40),
     surface = Color.White,
     onSurface = Color(0xFF172B40),
-    onSurfaceVariant = Color(0xFF41566B),
-    error = Color(0xFF84211F),
+    onSurfaceVariant = Color(0xFF4A5F75),
+    outline = Color(0xFF71869B),
+    outlineVariant = Color(0xFFCFDAE6),
+    error = Color(0xFF9B2420),
+    errorContainer = Color(0xFFFDE9E6),
+    onErrorContainer = Color(0xFF7A1B18),
 )
 
-private val ecuador = Locale.forLanguageTag("es-EC")
+// El banco va en verde, para que se note que no es el almacén
+private val coloresBanco = coloresAlmacen.copy(
+    primary = Color(0xFF0A5C4A),
+    primaryContainer = Color(0xFF063F35),
+    inversePrimary = Color(0xFFC6E86B),
+    secondaryContainer = Color(0xFFE0F1EC),
+    onSecondaryContainer = Color(0xFF063F35),
+    background = Color(0xFFF3F8F6),
+    onSurface = Color(0xFF10302A),
+    onBackground = Color(0xFF10302A),
+    onSurfaceVariant = Color(0xFF45605A),
+)
 
-private fun dolares(valor: Double): String =
+@OptIn(ExperimentalTextApi::class)
+private val publicSans = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map {
+        Font(R.font.public_sans, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    },
+)
+
+private val letras = Typography().run {
+    copy(
+        displayMedium = displayMedium.copy(fontFamily = publicSans, fontWeight = FontWeight.ExtraBold),
+        headlineMedium = headlineMedium.copy(fontFamily = publicSans, fontWeight = FontWeight.Bold),
+        titleLarge = titleLarge.copy(fontFamily = publicSans, fontWeight = FontWeight.Bold),
+        titleMedium = titleMedium.copy(fontFamily = publicSans, fontWeight = FontWeight.SemiBold),
+        bodyLarge = bodyLarge.copy(fontFamily = publicSans, letterSpacing = 0.sp),
+        bodyMedium = bodyMedium.copy(fontFamily = publicSans, letterSpacing = 0.sp),
+        bodySmall = bodySmall.copy(fontFamily = publicSans),
+        labelLarge = labelLarge.copy(fontFamily = publicSans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+    )
+}
+
+val ecuador = Locale.forLanguageTag("es-EC")
+
+fun dolares(valor: Double): String =
     NumberFormat.getCurrencyInstance(ecuador).apply { currency = Currency.getInstance("USD") }.format(valor)
 
 private fun fecha(momento: Instant): String =
@@ -83,54 +141,92 @@ class Acciones(
     val decidir: (Boolean) -> Unit = {},
     val actualizar: () -> Unit = {},
     val salir: () -> Unit = {},
+    val entrarAlBanco: (String, String) -> Unit = { _, _ -> },
+    val elegir: (String?) -> Unit = {},
+    val salirDelBanco: () -> Unit = {},
 )
 
 @Composable
-fun TemaCrediMov(contenido: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colores, content = contenido)
+fun TemaCrediMov(esBanco: Boolean = false, contenido: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (esBanco) coloresBanco else coloresAlmacen, typography = letras) {
+        ProvideTextStyle(MaterialTheme.typography.bodyLarge, contenido)
+    }
 }
 
 @Composable
 fun Aplicacion(estado: Estado, acciones: Acciones) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier
-                .safeDrawingPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (estado.token == null) {
-                Inicio(estado, acciones)
-            } else {
-                BackHandler(onBack = acciones.salir)
-                DetalleSolicitud(estado, acciones)
+    var entrando by rememberSaveable { mutableStateOf(false) }
+    val banco = estado.banco
+    val enBanco = banco != null || (entrando && estado.token == null)
+    // Cada pantalla empieza desde arriba
+    val pantalla = listOf(banco?.elegida, estado.token, enBanco, banco != null)
+
+    TemaCrediMov(enBanco) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            key(pantalla) {
+                Column(
+                    Modifier
+                        .safeDrawingPadding()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    when {
+                        banco?.elegida != null -> {
+                            val volver = { acciones.elegir(null) }
+                            BackHandler(onBack = volver)
+                            DetalleSolicitud(estado, banco.vista, acciones, "Volver a mi cuenta", volver)
+                        }
+                        banco != null -> {
+                            BackHandler(onBack = acciones.salirDelBanco)
+                            InicioBanco(banco, estado.error ?: estado.errorConexion, acciones)
+                        }
+                        estado.token != null -> {
+                            BackHandler(onBack = acciones.salir)
+                            DetalleSolicitud(estado, estado.vista, acciones, "Salir de esta solicitud", acciones.salir)
+                        }
+                        entrando -> {
+                            BackHandler { entrando = false }
+                            IngresoBanco(estado, acciones) { entrando = false }
+                        }
+                        else -> Inicio(estado, acciones) { entrando = true }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Inicio(estado: Estado, acciones: Acciones) {
+private fun Inicio(estado: Estado, acciones: Acciones, irAlBanco: () -> Unit) {
     var codigo by rememberSaveable { mutableStateOf("") }
+    var conCodigo by rememberSaveable { mutableStateOf(false) }
     var editando by rememberSaveable { mutableStateOf(false) }
     var servidor by rememberSaveable(estado.servidor) { mutableStateOf(estado.servidor) }
 
-    Titulo("CrediMov")
-    Text("Lee el QR que te muestra el asesor para ver tu solicitud de crédito.")
+    Portada("CrediMov", "Crédito completo o parcial en la misma visita, con los movimientos que tú autorizas.")
     Aviso(estado.error)
-    BotonPrincipal("Leer QR del almacén", onClick = acciones.leerQr)
     Tarjeta {
-        Text("Si la cámara no funciona")
-        OutlinedTextField(
-            value = codigo,
-            onValueChange = { codigo = it },
-            label = { Text("Código del asesor") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        BotonSecundario("Abrir con el código") { acciones.abrir(codigo) }
+        Subtitulo("Entra desde tu banco")
+        Text("Ahí llegan las solicitudes que registra el almacén. Las autorizas y respondes la propuesta.")
+        BotonPrincipal("Entrar a mi banco", onClick = irAlBanco)
+    }
+    Tarjeta {
+        Subtitulo("O con el QR del asesor")
+        BotonSecundario("Leer QR del almacén", onClick = acciones.leerQr)
+        if (conCodigo) {
+            OutlinedTextField(
+                value = codigo,
+                onValueChange = { codigo = it },
+                label = { Text("Código del asesor") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            BotonSecundario("Abrir con el código") { acciones.abrir(codigo) }
+        } else {
+            TextButton(onClick = { conCodigo = true }) { Text("La cámara no funciona") }
+        }
     }
     if (editando) {
         Tarjeta {
@@ -154,8 +250,13 @@ private fun Inicio(estado: Estado, acciones: Acciones) {
 }
 
 @Composable
-private fun DetalleSolicitud(estado: Estado, acciones: Acciones) {
-    val vista = estado.vista
+private fun DetalleSolicitud(
+    estado: Estado,
+    vista: Vista?,
+    acciones: Acciones,
+    textoSalir: String,
+    salir: () -> Unit,
+) {
     val error = estado.error ?: estado.errorConexion
     if (vista == null) {
         Titulo("Tu solicitud")
@@ -165,22 +266,49 @@ private fun DetalleSolicitud(estado: Estado, acciones: Acciones) {
         } else {
             BotonPrincipal("Volver a intentar", habilitado = !estado.ocupado, onClick = acciones.actualizar)
         }
-        BotonSecundario("Leer otro código", onClick = acciones.salir)
+        BotonSecundario(textoSalir, onClick = salir)
         return
     }
 
     val paso = pasoDe(vista)
     Titulo("Solicitud ${vista.compra.numero}")
+    Avance(paso)
     Aviso(error)
-    ResumenCompra(vista.compra)
     Column(
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ContenidoPaso(paso, vista, estado.ocupado, acciones)
     }
+    ResumenCompra(vista.compra)
     if (paso.puedeRetirar) Retirar(estado.ocupado, acciones.revocar)
-    TextButton(onClick = acciones.salir) { Text("Salir de esta solicitud") }
+    TextButton(onClick = salir, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(textoSalir) }
+}
+
+// Los tres momentos del cliente. Se lee como una sola frase con TalkBack.
+@Composable
+private fun Avance(paso: Paso) {
+    val actual = when (paso) {
+        Paso.AUTORIZAR -> 1
+        Paso.MOSTRAR_QR, Paso.ESPERAR_PROPUESTA -> 2
+        Paso.DECIDIR -> 3
+        Paso.ACEPTADA, Paso.CERRADA -> 4
+        else -> return
+    }
+    val nombres = listOf("Autorizar", "Mostrar el QR", "Responder")
+    val lectura = if (actual > nombres.size) "Terminaste los 3 pasos" else "Paso $actual de 3: ${nombres[actual - 1]}"
+    Column(
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = lectura },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(nombres.size) { indice ->
+                val color = if (indice < actual) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                Box(Modifier.weight(1f).height(6.dp).background(color, CircleShape))
+            }
+        }
+        Nota(lectura)
+    }
 }
 
 @Composable
@@ -307,60 +435,86 @@ private fun Mensaje(titulo: String, vararg textos: String) {
 }
 
 @Composable
-private fun Aviso(texto: String?) {
+fun Aviso(texto: String?) {
     if (texto == null) return
     Text(
         texto,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+        color = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(12.dp))
+            .padding(14.dp)
+            .semantics { liveRegion = LiveRegionMode.Assertive },
     )
 }
 
 @Composable
-private fun Tarjeta(contenido: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+fun Portada(titulo: String, texto: String) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(20.dp))
+            .padding(horizontal = 20.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            titulo,
+            style = MaterialTheme.typography.displayMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.semantics { heading() },
+        )
+        Box(Modifier.size(width = 56.dp, height = 4.dp).background(MaterialTheme.colorScheme.inversePrimary))
+        Text(texto, color = MaterialTheme.colorScheme.onPrimaryContainer)
+    }
+}
+
+@Composable
+fun Tarjeta(contenido: @Composable ColumnScope.() -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = contenido)
     }
 }
 
 @Composable
-private fun Titulo(texto: String) = Text(
+fun Titulo(texto: String) = Text(
     texto,
     style = MaterialTheme.typography.headlineMedium,
-    fontWeight = FontWeight.Bold,
-    color = MaterialTheme.colorScheme.primary,
+    color = MaterialTheme.colorScheme.onBackground,
     modifier = Modifier.semantics { heading() },
 )
 
 @Composable
-private fun Subtitulo(texto: String) = Text(
+fun Subtitulo(texto: String) = Text(
     texto,
     style = MaterialTheme.typography.titleLarge,
-    color = MaterialTheme.colorScheme.primary,
     modifier = Modifier.semantics { heading() },
 )
 
 @Composable
-private fun Nota(texto: String) =
+fun Nota(texto: String) =
     Text(texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Dato(nombre: String, valor: String) {
+fun Dato(nombre: String, valor: String) {
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(nombre, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(nombre, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(valor, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-private fun BotonPrincipal(texto: String, habilitado: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = habilitado) { Text(texto) }
+fun BotonPrincipal(texto: String, habilitado: Boolean = true, onClick: () -> Unit) {
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp), enabled = habilitado) { Text(texto) }
 }
 
 @Composable
-private fun BotonSecundario(texto: String, habilitado: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = habilitado) { Text(texto) }
+fun BotonSecundario(texto: String, habilitado: Boolean = true, onClick: () -> Unit) {
+    OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp), enabled = habilitado) { Text(texto) }
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import App from './App.jsx'
+import Banco from './banco/Banco.jsx'
 import * as api from './clienteApi.js'
 import { MINUTOS_INACTIVIDAD, vigilarInactividad } from './inactividad.js'
 import { inicioDe } from './MenuRol.jsx'
@@ -32,7 +33,7 @@ export default function Principal() {
   // lector de pantalla sepa dónde quedó
   useEffect(() => {
     const titulo = document.querySelector('h1')
-    if (titulo) document.title = titulo.textContent === 'CrediMov' ? 'CrediMov' : `${titulo.textContent} | CrediMov`
+    if (titulo) document.title = titulo.textContent === 'CrediMov' ? 'CrediMov' : `${titulo.textContent} | ${ruta === '/banco' ? 'Banco Colibrí' : 'CrediMov'}`
     if (rutaAnterior.current === ruta) return
     rutaAnterior.current = ruta
     window.scrollTo(0, 0)
@@ -143,6 +144,9 @@ export default function Principal() {
     setBloqueadoHasta(null)
     setMensaje('')
   }
+
+  // El banco es otro sistema, con su propia sesión. Aquí solo comparte la página.
+  if (ruta === '/banco') return <div onClick={seguirEnlace}><Banco /></div>
 
   return (
     <div onClick={seguirEnlace}>

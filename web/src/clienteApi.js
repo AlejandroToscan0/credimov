@@ -30,15 +30,16 @@ async function pedir(ruta, { metodo = 'GET', datos, token, solicitar = fetch } =
 }
 
 // La API manda el motivo en message. Puede ser un texto o una lista de errores.
-function explicarError(estado, cuerpo) {
-  if (estado === 401) return 'Tu sesión terminó. Vuelve a ingresar.'
+function explicarError(estado, cuerpo, ruta) {
+  // En el banco el 401 también es por una clave mala, por eso vale su mensaje
+  if (estado === 401 && !ruta.startsWith('/banco')) return 'Tu sesión terminó. Vuelve a ingresar.'
   if (estado === 403) return 'Tu rol no permite esta acción.'
   const mensaje = [cuerpo?.message].flat()[0]
   if (estado < 500 && typeof mensaje === 'string') return mensaje
   return 'El servicio no está disponible. Vuelve a intentarlo.'
 }
 
-async function llamar(ruta, opciones) {
+export async function llamar(ruta, opciones) {
   let resultado
   try {
     resultado = await pedir(ruta, opciones)
@@ -46,7 +47,7 @@ async function llamar(ruta, opciones) {
     throw new ErrorApi('No hay conexión con el servicio. Vuelve a intentarlo.', 0)
   }
   const { respuesta, cuerpo } = resultado
-  if (!respuesta.ok) throw new ErrorApi(explicarError(respuesta.status, cuerpo), respuesta.status)
+  if (!respuesta.ok) throw new ErrorApi(explicarError(respuesta.status, cuerpo, ruta), respuesta.status)
   return cuerpo
 }
 

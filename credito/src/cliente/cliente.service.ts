@@ -29,7 +29,7 @@ import {
 import { cerrarAutorizacion, haVencido } from './cierre';
 import { Acreditacion } from './entities/acreditacion.entity';
 import { Autorizacion } from './entities/autorizacion.entity';
-import { resumirToken } from './enlace';
+import { Acceso, hashDe } from './enlace';
 import { TEXTO_AUTORIZACION } from './texto-autorizacion';
 
 const HORA_MS = 3_600_000;
@@ -39,8 +39,8 @@ export type RespuestaAutorizacion =
   | { estado: 'en_revision'; motivo: string }
   | { estado: 'autorizada'; contenidoQr: string; venceEn: Date };
 
-// Todo lo que hace el cliente desde su celular. No tiene cuenta: lo que lo
-// identifica es el token del enlace.
+// Todo lo que hace el cliente. En el almacén no tiene cuenta: lo identifica el
+// token de su enlace o su banco.
 @Injectable()
 export class ClienteService {
   constructor(
@@ -50,9 +50,9 @@ export class ClienteService {
     private readonly cifrado: CifradoService,
   ) {}
 
-  async consultar(token: string, ahora = new Date()) {
+  async consultar(acceso: Acceso, ahora = new Date()) {
     const autorizacion = await this.db.manager.findOne(Autorizacion, {
-      where: { enlaceHash: resumirToken(token) },
+      where: { enlaceHash: hashDe(acceso) },
       relations: { solicitud: true },
     });
     if (!autorizacion) throw new NotFoundException('El enlace no es válido');
@@ -93,12 +93,12 @@ export class ClienteService {
 
   // RF-03: la respuesta la da el cliente desde su enlace, nunca el asesor
   async responder(
-    token: string,
+    acceso: Acceso,
     autoriza: boolean,
     ahora = new Date(),
   ): Promise<RespuestaAutorizacion> {
     return this.db.transaction(async (manager) => {
-      const autorizacion = await this.bloquear(manager, token);
+      const autorizacion = await this.bloquear(manager, acceso);
       if (autorizacion.estado !== AUTORIZACION.PENDIENTE) {
         throw new ConflictException('Esta solicitud ya tiene una respuesta');
       }
@@ -110,15 +110,15 @@ export class ClienteService {
         where: { id: autorizacion.idSolicitud },
       });
       return autoriza
-        ? this.autorizar(manager, autorizacion, solicitud, ahora)
-        : this.negar(manager, autorizacion, solicitud, ahora);
+        ? this.autorizar(manager, acceso, autorizacion, solicitud, ahora)
+        : this.negar(manager, acceso, autorizacion, solicitud, ahora);
     });
   }
 
   // RF-04: mientras no haya propuesta, el cliente puede arrepentirse
-  async revocar(token: string, ahora = new Date()) {
+  async revocar(acceso: Acceso, ahora = new Date()) {
     return this.db.transaction(async (manager) => {
-      const autorizacion = await this.bloquear(manager, token);
+      const autorizacion = await this.bloquear(manager, acceso);
       if (autorizacion.estado !== AUTORIZACION.AUTORIZADA) {
         throw new ConflictException('No hay una autorización para retirar');
       }
@@ -144,15 +144,15 @@ export class ClienteService {
         { id: idSolicitud },
         { estado: SOLICITUD.SIN_AUTORIZACION, motivoRevision: null },
       );
-      await this.anotar(manager, idSolicitud, 'retirar_autorizacion');
+      await this.anotar(manager, acceso, idSolicitud, 'retirar_autorizacion');
       return { estado: SOLICITUD.SIN_AUTORIZACION };
     });
   }
 
   // RF-11
-  async decidir(token: string, acepta: boolean, ahora = new Date()) {
+  async decidir(acceso: Acceso, acepta: boolean, ahora = new Date()) {
     return this.db.transaction(async (manager) => {
-      const autorizacion = await this.bloquear(manager, token);
+      const autorizacion = await this.bloquear(manager, acceso);
       const { idSolicitud } = autorizacion;
       const propuesta = await buscarUltimaPropuesta(manager, idSolicitud);
       if (!propuesta || propuesta.tipo === TIPO_PROPUESTA.NO_RECOMENDADO) {
@@ -172,16 +172,16 @@ export class ClienteService {
         { decisionCliente: decision, fechaDecision: ahora },
       );
       await cerrarAutorizacion(manager, autorizacion);
-      await this.anotar(manager, idSolicitud, `propuesta_${decision}`);
+      await this.anotar(manager, acceso, idSolicitud, `propuesta_${decision}`);
       return { decision };
     });
   }
 
   // La fila queda bloqueada hasta terminar: si el cliente toca dos veces el
   // botón, la segunda petición espera y encuentra la respuesta ya guardada.
-  private async bloquear(manager: EntityManager, token: string) {
+  private async bloquear(manager: EntityManager, acceso: Acceso) {
     const autorizacion = await manager.findOne(Autorizacion, {
-      where: { enlaceHash: resumirToken(token) },
+      where: { enlaceHash: hashDe(acceso) },
       lock: { mode: 'pessimistic_write' },
     });
     if (!autorizacion) throw new NotFoundException('El enlace no es válido');
@@ -190,6 +190,7 @@ export class ClienteService {
 
   private async negar(
     manager: EntityManager,
+    acceso: Acceso,
     autorizacion: Autorizacion,
     solicitud: Solicitud,
     ahora: Date,
@@ -204,12 +205,13 @@ export class ClienteService {
       { id: solicitud.id },
       { estado: SOLICITUD.SIN_AUTORIZACION },
     );
-    await this.anotar(manager, solicitud.id, 'no_autorizar');
+    await this.anotar(manager, acceso, solicitud.id, 'no_autorizar');
     return { estado: SOLICITUD.SIN_AUTORIZACION };
   }
 
   private async autorizar(
     manager: EntityManager,
+    acceso: Acceso,
     autorizacion: Autorizacion,
     solicitud: Solicitud,
     ahora: Date,
@@ -232,7 +234,7 @@ export class ClienteService {
       { id: autorizacion.id },
       { estado: AUTORIZACION.AUTORIZADA, fechaRespuesta: ahora, venceEn },
     );
-    await this.anotar(manager, solicitud.id, 'autorizar');
+    await this.anotar(manager, acceso, solicitud.id, 'autorizar');
 
     if (respuesta.resultado === 'revision') {
       await manager.update(
@@ -240,7 +242,7 @@ export class ClienteService {
         { id: solicitud.id },
         { estado: SOLICITUD.EN_REVISION, motivoRevision: respuesta.motivo },
       );
-      await this.anotar(manager, solicitud.id, 'enviar_a_revision');
+      await this.anotar(manager, acceso, solicitud.id, 'enviar_a_revision');
       return { estado: SOLICITUD.EN_REVISION, motivo: respuesta.motivo };
     }
 
@@ -260,7 +262,7 @@ export class ClienteService {
       { id: solicitud.id },
       { estado: SOLICITUD.AUTORIZADA },
     );
-    await this.anotar(manager, solicitud.id, 'emitir_acreditacion');
+    await this.anotar(manager, acceso, solicitud.id, 'emitir_acreditacion');
     return {
       estado: SOLICITUD.AUTORIZADA,
       contenidoQr: armarContenido(datos, firma),
@@ -291,6 +293,7 @@ export class ClienteService {
 
   private async anotar(
     manager: EntityManager,
+    acceso: Acceso,
     idSolicitud: string,
     accion: string,
   ) {
@@ -299,7 +302,10 @@ export class ClienteService {
       idSolicitud,
       accion,
       resultado: PERMITIDO,
-      detalle: 'Cliente, desde su enlace',
+      detalle:
+        typeof acceso === 'string'
+          ? 'Cliente, desde su enlace'
+          : 'Cliente, desde su banco',
     });
   }
 }

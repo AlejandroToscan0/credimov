@@ -99,8 +99,8 @@ export default function DetalleSolicitud({ id, enlaceInicial = '', alConsultar, 
                   <CodigoQr contenido={enlace} descripcion={`QR del enlace de la solicitud ${solicitud.numero}`} />
                   <div>
                     <ol>
-                      <li>Pide al cliente que abra la app <strong>CrediMov</strong>.</li>
-                      <li>Que toque <strong>Leer QR del almacén</strong> y apunte a esta pantalla.</li>
+                      <li>Pide al cliente que entre a su banco desde la app <strong>CrediMov</strong>. Ahí ya le llegó esta solicitud.</li>
+                      <li>Si prefiere no entrar, que toque <strong>Leer QR del almacén</strong> y apunte a esta pantalla.</li>
                       <li>Él decide si autoriza. Esta página se actualiza sola.</li>
                     </ol>
                     <CopiarCodigo contenido={enlace} />

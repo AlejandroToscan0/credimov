@@ -1,5 +1,6 @@
 package ec.espe.credimov
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -57,8 +58,8 @@ class ModeloTest {
         val negada = """{"version":1,"tipo":"no_recomendado","montoFinanciado":0,"cuota":null,"plazo":null,
             "diferencia":1200,"motivo":"No alcanza","decision":null}"""
 
-        val sinPropuesta = leerVista(base.replace("ESTADO", "autorizada").replace("PROPUESTA", "null"))
-        val conPropuesta = leerVista(base.replace("ESTADO", "con_propuesta").replace("PROPUESTA", negada))
+        val sinPropuesta = leerVista(JSONObject(base.replace("ESTADO", "autorizada").replace("PROPUESTA", "null")))
+        val conPropuesta = leerVista(JSONObject(base.replace("ESTADO", "con_propuesta").replace("PROPUESTA", negada)))
 
         assertNull(sinPropuesta.propuesta)
         assertNull(sinPropuesta.contenidoQr)

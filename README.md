@@ -15,9 +15,9 @@ Aplicación web para evaluar crédito comercial en un almacén usando un resumen
 | --- | --- |
 | `identidad/` | Microservicio de cuentas, ingreso y roles (puerto 3001). |
 | `credito/` | Microservicio de solicitudes, autorización, propuesta y venta (puerto 3002). |
-| `emisor/` | Hace de banco: movimientos simulados, cuota máxima y firma (puerto 3003). |
+| `emisor/` | Hace de banco: movimientos simulados, cuota máxima, firma y portal del banco ficticio (puerto 3003). |
 | `api/` | API anterior. La web ya no la usa y está por quitarse. |
-| `web/` | Aplicación web del almacén con React y Vite. |
+| `web/` | Aplicación web del almacén y portal del Banco Colibrí, con React y Vite. |
 | `app/` | App Android del cliente con Kotlin y Compose. |
 | `db/` | Script de inicio para PostgreSQL 17. |
 | `scripts/` | Crea el `.env` con claves propias. |
@@ -42,7 +42,7 @@ Hace falta Docker con Compose v2 y Node.js 22.
    node scripts/preparar-entorno.mjs
    ```
 
-   Ahí quedan `ADMIN_USERNAME` y `ADMIN_CLAVE`, los datos para entrar la primera vez. Si quieres otra clave, cámbiala antes del paso 2 (mínimo 10 caracteres).
+   Ahí quedan `ADMIN_USERNAME` y `ADMIN_CLAVE`, los datos para entrar la primera vez, y `BANCO_CLAVE_DEMO`, la clave de 6 dígitos de los clientes del banco. Si quieres otra clave, cámbiala antes del paso 2 (mínimo 10 caracteres).
 
 2. Crear las claves con las que firma el emisor. Quedan en `claves/` y no se suben:
 
@@ -87,12 +87,26 @@ Hace falta Docker con Compose v2 y Node.js 22.
 | 0000000004 | Ingresos bajos | Acredita una cuota de 80. Con 1200 a 12 meses sugiere crédito parcial de 950 |
 | 0000000005 | Datos incompletos | En revisión, solo hay dos meses |
 
+### Banco Colibrí (ficticio)
+
+Es el banco de las cinco cédulas de prueba. El cliente entra con su cédula y `BANCO_CLAVE_DEMO`, en http://localhost:5173/banco o desde la app. Ahí ve:
+
+- Su saldo y sus movimientos de tres meses.
+- Cuánto podría pagar al mes: ingresos fijos, menos gastos fijos, por el porcentaje del almacén (RN-01). Si los datos no alcanzan dice por qué.
+- Las solicitudes que el almacén registró con su cédula. Las autoriza, muestra el QR y responde la propuesta.
+
+El almacén no ve nada de eso. Solo le llega la cuota máxima firmada, y solo si el cliente autoriza. El banco no presta ni cobra: no descuenta las cuotas del saldo.
+
+El banco y el almacén se comunican con la misma clave de servicio que ya usaban. La sesión del banco dura 15 minutos sin uso y se bloquea 15 minutos con cinco claves malas.
+
 ### App del cliente
 
 1. Abrir la carpeta `app/` en Android Studio (2024.3.2 o más nuevo) y esperar a que termine de sincronizar.
 2. Correrla en el emulador o en un celular con Android 8 o más nuevo.
 3. En el emulador no hay que configurar nada: llega a la computadora por `10.0.2.2`. En un celular, conectado a la misma red, tocar "Servidor" y poner la IP de la computadora.
-4. Leer el QR que muestra la web al registrar la solicitud. Si la cámara no sirve, pegar el código.
+4. Tocar "Entrar a mi banco" y usar una cédula de prueba. La solicitud ya está ahí. También se puede leer el QR que muestra la web o pegar el código.
+
+La app usa los puertos 3002 y 3003. Con el celular por cable: `adb reverse tcp:3002 tcp:3002` y `adb reverse tcp:3003 tcp:3003`.
 
 La app usa HTTP porque todo corre en la red local. Para otro uso haría falta HTTPS.
 
@@ -109,6 +123,10 @@ Para ver la salida de un servicio: `docker compose logs identidad`. Para detener
 | `POST /solicitudes`, `GET /solicitudes`, `GET /solicitudes/:id` (3002) | Asesor | Registra y consulta sus solicitudes |
 | `POST /solicitudes/:id/enlace` (3002) | Asesor | Crea otro enlace para el cliente y anula el anterior |
 | `POST /acreditaciones` (3003) | Solo `credito`, con la clave de servicio | Evalúa los movimientos y firma la cuota máxima |
+| `POST /banco/ingreso`, `POST /banco/salida` (3003) | Cliente del banco | Entra con cédula y clave, y cierra la sesión |
+| `GET /banco/cuenta`, `GET /banco/solicitudes` (3003) | Cliente del banco | Saldo y movimientos; cuota máxima y solicitudes |
+| `POST /banco/solicitudes/:id/autorizacion`, `/revocacion` y `/decision` (3003) | Cliente del banco | Lo mismo que con el enlace, desde su cuenta |
+| `/banco/solicitudes` (3002) | Solo `emisor`, con la clave de servicio | Entrega las solicitudes de una cédula y recibe las respuestas |
 | `GET /cliente/:token` (3002) | Cliente, con su enlace | Texto de la autorización, estado y QR |
 | `POST /cliente/:token/autorizacion` (3002) | Cliente, con su enlace | Autoriza o no |
 | `POST /cliente/:token/revocacion` (3002) | Cliente, con su enlace | Retira la autorización, solo antes de la propuesta |

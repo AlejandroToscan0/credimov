@@ -20,7 +20,7 @@ export default function CodigoQr({ contenido, descripcion }) {
 }
 
 // Para cuando la cámara no sirve
-export function CopiarCodigo({ contenido }) {
+export function CopiarCodigo({ contenido, etiqueta = '¿La cámara falla? El cliente puede pegar este código' }) {
   const [copiado, setCopiado] = useState(false)
 
   useEffect(() => setCopiado(false), [contenido])
@@ -36,7 +36,7 @@ export function CopiarCodigo({ contenido }) {
 
   return (
     <>
-      <label htmlFor="codigo-enlace">¿La cámara falla? El cliente puede pegar este código</label>
+      <label htmlFor="codigo-enlace">{etiqueta}</label>
       <div className="copiar">
         <input id="codigo-enlace" readOnly value={contenido} onFocus={(evento) => evento.target.select()} />
         <button type="button" className="boton-secundario" onClick={copiar}>{copiado ? 'Copiado' : 'Copiar'}</button>

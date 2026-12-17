@@ -21,3 +21,11 @@ No se agregaron tablas ni columnas, se usaron `propuesta` y `venta` como estaban
 - `acreditacion.cuota_maxima` se borra cuando el cliente decide, cuando retira la autorización o cuando se cierra la solicitud.
 - `bitacora.resultado` solo guarda `permitido` o `rechazado`, como dice el diccionario. Qué pasó va en `accion`.
 - El ingreso de cada usuario ahora queda en la bitácora, sea correcto o no. Si el usuario no existe no se guarda lo que se escribió.
+
+## Con el banco ficticio
+
+La base no cambió. Los titulares, saldos y movimientos están en el código del `emisor`, y las sesiones del banco en su memoria.
+
+En `bitacora.detalle` ahora se distingue si el cliente respondió desde su enlace o desde su banco.
+
+El documento v1.1 dice que el cliente no tiene cuenta. Sigue sin tenerla en el almacén, pero ahora entra a su banco con cédula y clave. Hay que ponerlo en la siguiente versión del documento.

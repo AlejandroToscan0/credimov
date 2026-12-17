@@ -24,6 +24,10 @@
   border: 0;
 }
 
+.tarjeta > .resumen + p {
+  margin-block-start: 0.75rem;
+}
+
 .tarjeta > button {
   margin-block-start: 0.25rem;
 }
