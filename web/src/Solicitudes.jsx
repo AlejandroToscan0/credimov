@@ -1,6 +1,32 @@
 import { useEffect, useState } from 'react'
-import { nombreEstado } from './estados.js'
+import { nombreEstado, tonoEstado } from './estados.js'
+import EtiquetaEstado from './EtiquetaEstado.jsx'
+import Icono from './Icono.jsx'
 import { moneda } from './moneda.js'
+
+// La usan el asesor y el responsable. Solo cambia a dónde lleva cada fila.
+export function TablaSolicitudes({ solicitudes, base, nombrar = nombreEstado }) {
+  return (
+    <div className="tabla">
+      <table>
+        <thead>
+          <tr><th scope="col">Número</th><th scope="col">Cliente</th><th scope="col">Producto</th><th scope="col" className="numero">Cuota pedida</th><th scope="col">Estado</th></tr>
+        </thead>
+        <tbody>
+          {solicitudes.map((solicitud) => (
+            <tr key={solicitud.id}>
+              <td data-titulo="Número"><a href={`${base}/${solicitud.id}`}>{solicitud.numero}</a></td>
+              <td data-titulo="Cliente">{solicitud.cliente}</td>
+              <td data-titulo="Producto">{solicitud.producto}</td>
+              <td data-titulo="Cuota pedida" className="numero">{moneda.format(solicitud.cuotaPedida)}</td>
+              <td data-titulo="Estado"><EtiquetaEstado tono={tonoEstado(solicitud.estado)}>{nombrar(solicitud.estado)}</EtiquetaEstado></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 export default function Solicitudes({ alListar }) {
   const [solicitudes, setSolicitudes] = useState(null)
@@ -15,33 +41,21 @@ export default function Solicitudes({ alListar }) {
   }, [alListar])
 
   return (
-    <section className="solicitud" aria-labelledby="titulo-solicitudes">
-      <h2 id="titulo-solicitudes">Mis solicitudes</h2>
-      {error && <p className="solicitud-error" role="alert">{error}</p>}
-      {!error && !solicitudes && <p role="status">Cargando…</p>}
+    <>
+      <div className="titulo-pagina">
+        <h1>Mis solicitudes</h1>
+        {solicitudes?.length > 0 && <a className="boton" href="/solicitudes/nueva"><Icono nombre="mas" />Registrar solicitud</a>}
+      </div>
+      {error && <p className="aviso-error" role="alert">{error}</p>}
+      {!error && !solicitudes && <p role="status">Cargando solicitudes…</p>}
       {solicitudes?.length === 0 && (
-        <p>Todavía no registras solicitudes. <a href="/solicitudes/nueva">Registrar la primera</a></p>
-      )}
-      {solicitudes?.length > 0 && (
-        <div className="tabla">
-          <table>
-            <thead>
-              <tr><th>Número</th><th>Cliente</th><th>Producto</th><th className="numero">Cuota pedida</th><th>Estado</th></tr>
-            </thead>
-            <tbody>
-              {solicitudes.map((solicitud) => (
-                <tr key={solicitud.id}>
-                  <td><a href={`/solicitudes/${solicitud.id}`}>{solicitud.numero}</a></td>
-                  <td>{solicitud.cliente}</td>
-                  <td>{solicitud.producto}</td>
-                  <td className="numero">{moneda.format(solicitud.cuotaPedida)}</td>
-                  <td>{nombreEstado(solicitud.estado)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="vacio">
+          <h2>Todavía no registras solicitudes</h2>
+          <p>Empieza con los datos del cliente y del producto. Después él autoriza desde su celular.</p>
+          <a className="boton" href="/solicitudes/nueva"><Icono nombre="mas" />Registrar la primera</a>
         </div>
       )}
-    </section>
+      {solicitudes?.length > 0 && <TablaSolicitudes solicitudes={solicitudes} base="/solicitudes" />}
+    </>
   )
 }

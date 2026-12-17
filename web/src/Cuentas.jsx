@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { nombreEstadoCuenta, nombreRol } from './estados.js'
+import { nombreEstadoCuenta, nombreRol, tonoEstado } from './estados.js'
+import EtiquetaEstado from './EtiquetaEstado.jsx'
+import './solicitud.css'
 
 const campos = [
-  { nombre: 'cedula', etiqueta: 'Cédula', inputMode: 'numeric', pattern: '\\d{10}', title: 'Son 10 dígitos', maxLength: 10 },
+  { nombre: 'cedula', etiqueta: 'Cédula', inputMode: 'numeric', pattern: '\\d{10}', title: 'Son 10 dígitos', maxLength: 10, ayuda: '10 dígitos, sin guion' },
   { nombre: 'nombres', etiqueta: 'Nombres', maxLength: 80 },
   { nombre: 'apellidos', etiqueta: 'Apellidos', maxLength: 80 },
-  { nombre: 'correo', etiqueta: 'Correo', type: 'email', maxLength: 120 },
+  { nombre: 'correo', etiqueta: 'Correo', type: 'email', maxLength: 120, ayuda: 'Ahí llega el código para activar' },
   { nombre: 'celular', etiqueta: 'Celular (opcional)', type: 'tel', maxLength: 15, required: false },
-  { nombre: 'username', etiqueta: 'Usuario', pattern: '[a-zA-Z0-9._\\-]{4,30}', title: 'De 4 a 30 letras, números, punto o guion', maxLength: 30, autoCapitalize: 'none' },
+  { nombre: 'username', etiqueta: 'Usuario', pattern: '[a-zA-Z0-9._\\-]{4,30}', title: 'De 4 a 30 letras, números, punto o guion', maxLength: 30, autoCapitalize: 'none', ayuda: 'De 4 a 30, sin espacios' },
 ]
 
 export default function Cuentas({ alListar, alCrear, alCambiarEstado }) {
@@ -64,15 +66,24 @@ export default function Cuentas({ alListar, alCrear, alCambiarEstado }) {
   }
 
   return (
-    <section className="solicitud" aria-labelledby="titulo-cuentas">
-      <h2 id="titulo-cuentas">Cuentas</h2>
+    <>
+      <div className="titulo-pagina">
+        <div>
+          <h1>Cuentas</h1>
+          <p>Crea las cuentas del personal. Cada persona pone su propia clave al activar la suya.</p>
+        </div>
+      </div>
+      {aviso && <p className="aviso aviso-bien" role="status">{aviso}</p>}
+      {error && <p className="aviso-error" role="alert">{error}</p>}
+
       <form onSubmit={crear} aria-busy={ocupado}>
         <fieldset className="solicitud-grupo" disabled={ocupado}>
           <legend>Cuenta nueva</legend>
-          {campos.map(({ nombre, etiqueta, ...atributos }) => (
+          {campos.map(({ nombre, etiqueta, ayuda, ...atributos }) => (
             <div className="solicitud-campo" key={nombre}>
               <label htmlFor={`cuenta-${nombre}`}>{etiqueta}</label>
-              <input id={`cuenta-${nombre}`} name={nombre} required autoComplete="off" {...atributos} />
+              <input id={`cuenta-${nombre}`} name={nombre} required autoComplete="off" aria-describedby={ayuda && `ayuda-${nombre}`} {...atributos} />
+              {ayuda && <span className="ayuda" id={`ayuda-${nombre}`}>{ayuda}</span>}
             </div>
           ))}
           <div className="solicitud-campo">
@@ -88,25 +99,24 @@ export default function Cuentas({ alListar, alCrear, alCambiarEstado }) {
           <button type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Crear cuenta'}</button>
         </div>
       </form>
-      {aviso && <p className="aviso" role="status">{aviso}</p>}
-      {error && <p className="solicitud-error" role="alert">{error}</p>}
 
+      <h2 className="subtitulo">Personal registrado</h2>
+      {!cuentas && !error && <p role="status">Cargando cuentas…</p>}
       {cuentas && (
         <div className="tabla">
           <table>
             <thead>
-              <tr><th>Usuario</th><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acción</th></tr>
+              <tr><th scope="col">Usuario</th><th scope="col">Nombre</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Acción</th></tr>
             </thead>
             <tbody>
               {cuentas.map((cuenta) => (
                 <tr key={cuenta.id}>
-                  <td>{cuenta.username}</td>
-                  <td>{cuenta.nombres} {cuenta.apellidos}</td>
-                  <td>{cuenta.correo ?? 'Sin correo'}</td>
-                  <td>{nombreRol(cuenta.rol)}</td>
-                  <td>{nombreEstadoCuenta(cuenta.estado)}</td>
-                  <td>
-                    {cuenta.rol !== 'administrador' && (
+                  <td data-titulo="Usuario">{cuenta.username}</td>
+                  <td data-titulo="Nombre"><span>{cuenta.nombres} {cuenta.apellidos}<small>{cuenta.correo ?? 'Sin correo'}</small></span></td>
+                  <td data-titulo="Rol">{nombreRol(cuenta.rol)}</td>
+                  <td data-titulo="Estado"><EtiquetaEstado tono={tonoEstado(cuenta.estado)}>{nombreEstadoCuenta(cuenta.estado)}</EtiquetaEstado></td>
+                  <td data-titulo="Acción">
+                    {cuenta.rol === 'administrador' ? 'Ninguna' : (
                       <button type="button" className="boton-secundario" disabled={ocupado} onClick={() => cambiarEstado(cuenta)}>
                         {cuenta.estado === 'deshabilitada' ? 'Habilitar' : 'Deshabilitar'}
                         <span className="solo-lector"> la cuenta {cuenta.username}</span>
@@ -119,6 +129,6 @@ export default function Cuentas({ alListar, alCrear, alCambiarEstado }) {
           </table>
         </div>
       )}
-    </section>
+    </>
   )
 }

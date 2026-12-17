@@ -11,7 +11,9 @@ export default function Principal() {
   const [mensaje, setMensaje] = useState('')
   const [enlaceReciente, setEnlaceReciente] = useState(null)
   const [bloqueadoHasta, setBloqueadoHasta] = useState(null)
+  const [porVencer, setPorVencer] = useState(false)
   const envioEnCurso = useRef(false)
+  const rutaAnterior = useRef(ruta)
 
   useEffect(() => {
     const actualizarRuta = () => setRuta(window.location.pathname)
@@ -26,6 +28,18 @@ export default function Principal() {
     return () => window.clearTimeout(temporizador)
   }, [bloqueadoHasta])
 
+  // Al cambiar de página el foco va al título, para que quien usa teclado o
+  // lector de pantalla sepa dónde quedó
+  useEffect(() => {
+    const titulo = document.querySelector('h1')
+    if (titulo) document.title = titulo.textContent === 'CrediMov' ? 'CrediMov' : `${titulo.textContent} | CrediMov`
+    if (rutaAnterior.current === ruta) return
+    rutaAnterior.current = ruta
+    window.scrollTo(0, 0)
+    titulo?.setAttribute('tabindex', '-1')
+    titulo?.focus({ preventScroll: true })
+  }, [ruta])
+
   const navegar = useCallback((destino) => {
     if (destino === window.location.pathname) return
     window.history.pushState(null, '', destino)
@@ -35,13 +49,17 @@ export default function Principal() {
   const salir = useCallback((aviso = '') => {
     setSesion(null)
     setEnlaceReciente(null)
+    setPorVencer(false)
     setMensaje(aviso)
     navegar('/ingreso')
   }, [navegar])
 
   useEffect(() => {
     if (!sesion) return
-    return vigilarInactividad(() => salir(`La sesión se cerró por ${MINUTOS_INACTIVIDAD} minutos sin actividad.`))
+    return vigilarInactividad(
+      () => salir(`La sesión se cerró por ${MINUTOS_INACTIVIDAD} minutos sin actividad.`),
+      { alAvisar: setPorVencer },
+    )
   }, [sesion, salir])
 
   const acciones = useMemo(() => {
@@ -107,7 +125,7 @@ export default function Principal() {
     setMensaje('')
     try {
       const nuevaSesion = await api.iniciarSesion(credenciales)
-      setSesion(nuevaSesion)
+      setSesion({ ...nuevaSesion, usuario: credenciales.usuario.trim() })
       navegar(inicioDe(nuevaSesion.rol))
     } catch (error) {
       if (error instanceof api.ErrorIngreso && error.bloqueadoHasta !== null) {
@@ -139,6 +157,7 @@ export default function Principal() {
         alCambiarUsuario={limpiarAvisoIngreso}
         acciones={acciones}
         enlaceReciente={enlaceReciente}
+        porVencer={porVencer}
       />
     </div>
   )

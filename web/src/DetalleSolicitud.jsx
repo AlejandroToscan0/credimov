@@ -1,22 +1,13 @@
 import { useEffect, useState } from 'react'
 import CierreSolicitud from './CierreSolicitud.jsx'
-import CodigoQr from './CodigoQr.jsx'
-import { nombreEstado } from './estados.js'
+import CodigoQr, { CopiarCodigo } from './CodigoQr.jsx'
 import { moneda } from './moneda.js'
 import PropuestaLeida from './PropuestaLeida.jsx'
+import Recorrido from './Recorrido.jsx'
+import './solicitud.css'
 
 const PENDIENTE = 'pendiente_autorizacion'
 const CADA_MS = 3000
-
-const explicaciones = {
-  autorizada: 'El cliente autorizó y ya tiene su QR en el celular. El responsable de crédito lo lee y registra la propuesta.',
-  con_propuesta: 'El responsable de crédito ya registró su propuesta.',
-  venta_credito: 'La venta a crédito quedó registrada.',
-  pago_habitual: 'La venta quedó registrada con pago habitual.',
-  desistida: 'El cliente desistió de la compra.',
-  sin_autorizacion: 'El cliente no autorizó la revisión. Puede pagar con las formas habituales.',
-  en_revision: 'Los datos no alcanzan para evaluar. No es un crédito negado y el cliente puede pagar con las formas habituales.',
-}
 
 const CERRADAS = ['venta_credito', 'pago_habitual', 'desistida']
 
@@ -90,40 +81,58 @@ export default function DetalleSolicitud({ id, enlaceInicial = '', alConsultar, 
   }
 
   return (
-    <section className="solicitud" aria-labelledby="titulo-detalle">
-      <h2 id="titulo-detalle">{solicitud ? `Solicitud ${solicitud.numero}` : 'Solicitud'}</h2>
-      {error && <p className="solicitud-error" role="alert">{error}</p>}
-      {!solicitud && !error && <p role="status">Cargando…</p>}
+    <>
+      <div className="titulo-pagina">
+        <h1>{solicitud ? `Solicitud ${solicitud.numero}` : 'Solicitud'}</h1>
+      </div>
+      {error && <p className="aviso-error" role="alert">{error}</p>}
+      {!solicitud && !error && <p role="status">Cargando la solicitud…</p>}
       {solicitud && (
         <>
-          <p role="status">Estado: <strong>{nombreEstado(solicitud.estado)}</strong></p>
-          <ResumenSolicitud solicitud={solicitud} />
-          {solicitud.estado !== PENDIENTE && <p>{explicaciones[solicitud.estado]}</p>}
-          {solicitud.motivoRevision && <p>Motivo: {solicitud.motivoRevision}.</p>}
+          <Recorrido rol="asesor" solicitud={solicitud} propuesta={solicitud.propuesta} />
+
+          {solicitud.estado === PENDIENTE && (
+            <section className="tarjeta" aria-labelledby="titulo-enlace">
+              <h2 id="titulo-enlace">Enlace para el cliente</h2>
+              {enlace ? (
+                <div className="enlace-qr">
+                  <CodigoQr contenido={enlace} descripcion={`QR del enlace de la solicitud ${solicitud.numero}`} />
+                  <div>
+                    <ol>
+                      <li>Pide al cliente que abra la app <strong>CrediMov</strong>.</li>
+                      <li>Que toque <strong>Leer QR del almacén</strong> y apunte a esta pantalla.</li>
+                      <li>Él decide si autoriza. Esta página se actualiza sola.</li>
+                    </ol>
+                    <CopiarCodigo contenido={enlace} />
+                    <button type="button" className="boton-secundario" onClick={renovar} disabled={renovando}>
+                      {renovando ? 'Creando…' : 'Crear otro enlace'}
+                    </button>
+                    <p className="nota">Al crear otro, el anterior deja de funcionar.</p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p>Por seguridad el enlace solo se muestra al crearlo. Si el cliente lo perdió, crea otro.</p>
+                  <button type="button" className="boton" onClick={renovar} disabled={renovando}>
+                    {renovando ? 'Creando…' : 'Crear otro enlace'}
+                  </button>
+                </>
+              )}
+            </section>
+          )}
+
           {solicitud.propuesta && <PropuestaLeida propuesta={solicitud.propuesta} />}
-
-          {solicitud.estado === PENDIENTE && <div className="enlace-cliente">
-            <h3>Enlace del cliente</h3>
-            {enlace ? (
-              <>
-                <p>Pide al cliente que lo lea con la app CrediMov. La autorización la da él desde su celular.</p>
-                <CodigoQr contenido={enlace} descripcion={`QR del enlace de la solicitud ${solicitud.numero}`} />
-              </>
-            ) : (
-              <p>Por seguridad el enlace solo se muestra al crearlo. Si el cliente lo perdió, crea otro.</p>
-            )}
-            <button type="button" className="boton-secundario" onClick={renovar} disabled={renovando}>
-              {renovando ? 'Creando…' : 'Crear otro enlace'}
-            </button>
-            <p className="nota">Al crear otro, el anterior deja de funcionar.</p>
-          </div>}
-
           {!estaEsperando(solicitud) && !CERRADAS.includes(solicitud.estado) && (
             <CierreSolicitud propuesta={solicitud.propuesta} alVender={cerrar(alVender)} alDesistir={cerrar(alDesistir)} />
           )}
+
+          <section className="tarjeta" aria-labelledby="titulo-compra">
+            <h2 id="titulo-compra">Datos de la compra</h2>
+            <ResumenSolicitud solicitud={solicitud} />
+          </section>
         </>
       )}
-      <p><a href="/solicitudes">Volver a mis solicitudes</a></p>
-    </section>
+      <a className="volver" href="/solicitudes">Volver a mis solicitudes</a>
+    </>
   )
 }
