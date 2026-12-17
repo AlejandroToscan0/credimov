@@ -18,7 +18,6 @@ export default function MenuRol({ rol, ruta }) {
 
   return (
     <nav className="menu-rol" aria-label={`Menú de ${nombreRol(rol)}`}>
-      <p>{nombreRol(rol)}</p>
       <ul>
         {opciones.map((opcion) => (
           <li key={opcion.ruta}>

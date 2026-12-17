@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ResumenSolicitud } from './DetalleSolicitud.jsx'
-import { nombreEstado } from './estados.js'
 import FormularioPropuesta from './FormularioPropuesta.jsx'
-import { moneda } from './moneda.js'
 import PropuestaLeida from './PropuestaLeida.jsx'
+import Recorrido from './Recorrido.jsx'
+import './solicitud.css'
 
 // Lo único que el almacén sabe del cliente: la cuota firmada por el emisor
 export function Acreditacion({ acreditacion }) {
@@ -12,10 +12,9 @@ export function Acreditacion({ acreditacion }) {
   }
   return (
     <dl className="resumen">
-      <div><dt>Cuota máxima</dt><dd className="destacado">{moneda.format(acreditacion.cuotaMaxima)}</dd></div>
+      <div><dt>Firma del emisor</dt><dd>Comprobada</dd></div>
       <div><dt>Meses evaluados</dt><dd>{acreditacion.mesesEvaluados}</dd></div>
       <div><dt>Vence</dt><dd>{new Date(acreditacion.venceEn).toLocaleString('es-EC', { dateStyle: 'short', timeStyle: 'short' })}</dd></div>
-      <div><dt>Firma del emisor</dt><dd>Comprobada</dd></div>
     </dl>
   )
 }
@@ -43,23 +42,32 @@ export default function DetalleEvaluacion({ id, alConsultar, alRegistrar }) {
   const abierta = evaluacion && acreditacion.cuotaMaxima !== null
 
   return (
-    <section className="solicitud" aria-labelledby="titulo-detalle-evaluacion">
-      <h2 id="titulo-detalle-evaluacion">{solicitud ? `Evaluación de ${solicitud.numero}` : 'Evaluación'}</h2>
-      {error && <p className="solicitud-error" role="alert">{error}</p>}
-      {!evaluacion && !error && <p role="status">Cargando…</p>}
+    <>
+      <div className="titulo-pagina">
+        <h1>{solicitud ? `Evaluación de ${solicitud.numero}` : 'Evaluación'}</h1>
+      </div>
+      {error && <p className="aviso-error" role="alert">{error}</p>}
+      {!evaluacion && !error && <p role="status">Cargando la evaluación…</p>}
       {evaluacion && (
         <>
-          <p>Estado: <strong>{nombreEstado(solicitud.estado)}</strong></p>
-          <ResumenSolicitud solicitud={solicitud} />
-          <Acreditacion acreditacion={acreditacion} />
+          <Recorrido rol="responsableCredito" solicitud={solicitud} propuesta={propuesta} qrLeido />
           {propuesta && !corrigiendo && <PropuestaLeida propuesta={propuesta} />}
           {abierta && propuesta && !corrigiendo && (
-            <button type="button" className="boton-secundario" onClick={() => setCorrigiendo(true)}>Corregir propuesta</button>
+            <p><button type="button" className="boton-secundario" onClick={() => setCorrigiendo(true)}>Corregir propuesta</button></p>
           )}
           {abierta && (!propuesta || corrigiendo) && <FormularioPropuesta evaluacion={evaluacion} alRegistrar={registrar} />}
+
+          <section className="tarjeta" aria-labelledby="titulo-compra">
+            <h2 id="titulo-compra">Datos de la compra</h2>
+            <ResumenSolicitud solicitud={solicitud} />
+          </section>
+          <section className="tarjeta" aria-labelledby="titulo-acreditacion">
+            <h2 id="titulo-acreditacion">Lo que trajo el QR</h2>
+            <Acreditacion acreditacion={acreditacion} />
+          </section>
         </>
       )}
-      <p><a href="/evaluacion">Volver a evaluación</a></p>
-    </section>
+      <a className="volver" href="/evaluacion">Volver a evaluación</a>
+    </>
   )
 }
