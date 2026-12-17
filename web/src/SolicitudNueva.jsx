@@ -100,7 +100,7 @@ export default function SolicitudNueva({ alRegistrar }) {
         <div>
           <fieldset className="solicitud-grupo">
             <legend>Cliente</legend>
-            <CampoSolicitud etiqueta="Cédula" ayuda="10 dígitos, sin guion" inputMode="numeric" maxLength={10} autoComplete="off" {...datosCampo('cedula')} />
+            <CampoSolicitud etiqueta="Cédula" ayuda="10 dígitos. La misma de su cuenta en el banco" inputMode="numeric" maxLength={10} autoComplete="off" {...datosCampo('cedula')} />
             <CampoSolicitud etiqueta="Celular" ayuda="Desde ahí va a autorizar" type="tel" maxLength={15} autoComplete="off" {...datosCampo('celular')} />
             <CampoSolicitud etiqueta="Nombres" maxLength={80} autoComplete="off" {...datosCampo('nombres')} />
             <CampoSolicitud etiqueta="Apellidos" maxLength={80} autoComplete="off" {...datosCampo('apellidos')} />

@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { ClienteService } from '../cliente/cliente.service';
@@ -14,7 +14,7 @@ const reglas = {
 
 describe('BancoService', () => {
   let servicio: BancoService;
-  const manager = { find: jest.fn(), findOne: jest.fn() };
+  const manager = { find: jest.fn(), findOne: jest.fn(), insert: jest.fn() };
   const cliente = {
     consultar: jest.fn(),
     responder: jest.fn(),
@@ -54,16 +54,48 @@ describe('BancoService', () => {
     });
   });
 
-  it('autoriza, retira y decide con las mismas reglas del enlace', async () => {
+  it('autoriza, retira y decide sobre su solicitud', async () => {
     // Act
     await servicio.responder('0000000004', 's-1', true);
     await servicio.revocar('0000000004', 's-1');
     await servicio.decidir('0000000004', 's-1', false);
 
     // Assert
-    expect(cliente.responder).toHaveBeenCalledWith(autorizacion, true);
-    expect(cliente.revocar).toHaveBeenCalledWith(autorizacion);
-    expect(cliente.decidir).toHaveBeenCalledWith(autorizacion, false);
+    expect(cliente.responder).toHaveBeenCalledWith('hash', true);
+    expect(cliente.revocar).toHaveBeenCalledWith('hash');
+    expect(cliente.decidir).toHaveBeenCalledWith('hash', false);
+  });
+
+  it('el QR del asesor solo lo abre el titular de la solicitud', async () => {
+    // Arrange
+    const solicitud = { cliente: { identificacion: '0000000004' } };
+    manager.findOne.mockResolvedValue({ ...autorizacion, solicitud });
+
+    // Act
+    const delTitular = await servicio.abrirEnlace('0000000004', 'token');
+    const deOtro = servicio.abrirEnlace('0000000001', 'token');
+
+    // Assert
+    expect(delTitular).toEqual({ id: 's-1' });
+    await expect(deOtro).rejects.toThrow(ForbiddenException);
+    expect(manager.insert).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        accion: 'abrir_enlace',
+        resultado: 'rechazado',
+      }),
+    );
+  });
+
+  it('avisa si el QR ya fue reemplazado', async () => {
+    // Arrange
+    manager.findOne.mockResolvedValue(null);
+
+    // Act
+    const intento = servicio.abrirEnlace('0000000004', 'token');
+
+    // Assert
+    await expect(intento).rejects.toThrow('ya no sirve');
   });
 
   it('no deja tocar la solicitud de otra persona', async () => {

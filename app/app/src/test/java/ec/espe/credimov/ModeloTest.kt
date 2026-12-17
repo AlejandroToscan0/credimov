@@ -70,7 +70,9 @@ class ModeloTest {
 
     @Test
     fun `completa la direccion del servidor`() {
-        assertEquals("http://192.168.1.5:3002", normalizarServidor(" 192.168.1.5 "))
+        assertEquals("http://192.168.1.5:3003", normalizarServidor(" 192.168.1.5 "))
+        // Lo que guardaba la versión anterior
+        assertEquals("http://192.168.1.5:3003", normalizarServidor("http://192.168.1.5:3002"))
         assertEquals("http://192.168.1.5:4000", normalizarServidor("http://192.168.1.5:4000/"))
         assertEquals(SERVIDOR_EMULADOR, normalizarServidor(""))
     }

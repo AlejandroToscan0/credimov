@@ -1,5 +1,6 @@
 package ec.espe.credimov
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,11 +25,6 @@ class BancoTest {
     val pantalla = createComposeRule()
 
     private val pendiente = SolicitudBanco("s-1", vistaDePrueba("pendiente_autorizacion", "pendiente"))
-    private val cuenta = Cuenta(
-        "María Vera", "2200000004", 230.0, 420.0, 220.0,
-        listOf(Movimiento("2026-11-01", true, null, 420.0, "ingreso_recurrente")),
-    )
-
     private fun mostrar(banco: SesionBanco?, acciones: Acciones = Acciones()) = pantalla.setContent {
         Aplicacion(Estado(SERVIDOR_EMULADOR, banco = banco), acciones)
     }
@@ -51,7 +47,7 @@ class BancoTest {
     fun `ve su saldo, su cuota máxima y la solicitud por autorizar`() {
         var elegida: String? = null
         val almacen = Almacen(40, 80.0, null, listOf(pendiente))
-        mostrar(SesionBanco("sesion", cuenta, almacen), Acciones(elegir = { elegida = it }))
+        mostrar(SesionBanco("sesion", cuentaDePrueba, almacen), Acciones(elegir = { elegida = it }))
 
         pantalla.onNodeWithText("230,00", substring = true).assertExists()
         pantalla.onNodeWithText("Cuota máxima, el 40 %", substring = true).assertExists()
@@ -64,7 +60,7 @@ class BancoTest {
     fun `desde el banco responde la misma solicitud`() {
         var respuesta: Boolean? = null
         val almacen = Almacen(40, 80.0, null, listOf(pendiente))
-        mostrar(SesionBanco("sesion", cuenta, almacen, "s-1"), Acciones(responder = { respuesta = it }))
+        mostrar(SesionBanco("sesion", cuentaDePrueba, almacen, "s-1"), Acciones(responder = { respuesta = it }))
 
         pantalla.onNodeWithText("No autorizo").performScrollTo().performClick()
 
@@ -84,13 +80,26 @@ class BancoTest {
                 "capacidad":{"resultado":"revision","motivo":"Solo hay movimientos de 2 meses"}}""",
         )
 
-        assertEquals(cuenta, leida)
+        assertEquals(cuentaDePrueba, leida)
         assertNull(sinDatos.cuotaMaxima)
         assertEquals("Solo hay movimientos de 2 meses", sinDatos.motivoRevision)
     }
 
     @Test
-    fun `el banco usa la misma computadora con otro puerto`() {
-        assertEquals("http://192.168.1.5:3003", direccionBanco("http://192.168.1.5:3002"))
+    fun `el QR del asesor se lee solo con la sesión del banco abierta`() {
+        var codigo: String? = null
+        val sesion = mutableStateOf<SesionBanco?>(null)
+        pantalla.setContent {
+            Aplicacion(Estado(SERVIDOR_EMULADOR, banco = sesion.value), Acciones(abrir = { codigo = it }))
+        }
+
+        pantalla.onNodeWithText("Leer QR del almacén").assertDoesNotExist()
+        sesion.value = SesionBanco("sesion", cuentaDePrueba, Almacen(40, 80.0, null, emptyList()))
+        pantalla.onNodeWithText("Leer QR del almacén").performScrollTo().assertIsEnabled()
+        pantalla.onNodeWithText("La cámara no funciona").performScrollTo().performClick()
+        pantalla.onNodeWithText("Código del asesor").performScrollTo().performTextInput("codigo")
+        pantalla.onNodeWithText("Abrir con el código").performScrollTo().performClick()
+
+        assertEquals("codigo", codigo)
     }
 }
