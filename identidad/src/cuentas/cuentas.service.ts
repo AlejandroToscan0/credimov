@@ -7,7 +7,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'node:crypto';
 import { DataSource, EntityManager } from 'typeorm';
-import { Bitacora } from '../bitacora/bitacora.entity';
+import { Bitacora, PERMITIDO } from '../bitacora/bitacora.entity';
 import { ParametrosService } from '../parametros/parametros.service';
 import { Persona } from '../usuarios/entities/persona.entity';
 import { Rol } from '../usuarios/entities/rol.entity';
@@ -276,7 +276,7 @@ export class CuentasService {
     await manager.insert(Bitacora, {
       idUsuario,
       accion,
-      resultado: 'ok',
+      resultado: PERMITIDO,
       detalle: `Cuenta ${cuenta.username}`,
     });
   }

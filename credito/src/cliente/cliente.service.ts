@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { Bitacora } from '../bitacora/bitacora.entity';
+import { Bitacora, PERMITIDO } from '../bitacora/bitacora.entity';
 import { CifradoService } from '../comun/cifrado.service';
 import {
   armarContenido,
@@ -13,12 +13,21 @@ import {
 } from '../emisor/contenido-acreditacion';
 import { EmisorService } from '../emisor/emisor.service';
 import { ParametrosService } from '../parametros/parametros.service';
-import { Solicitud } from '../solicitudes/entities/solicitud.entity';
-import { AUTORIZACION, SOLICITUD } from '../solicitudes/estados';
+import { buscarUltimaPropuesta } from '../propuestas/buscar-propuesta';
 import {
-  Acreditacion,
-  ACREDITACION_EMITIDA,
-} from './entities/acreditacion.entity';
+  Propuesta,
+  resumirPropuesta,
+  TIPO_PROPUESTA,
+} from '../propuestas/propuesta.entity';
+import { Solicitud } from '../solicitudes/entities/solicitud.entity';
+import {
+  ACREDITACION,
+  AUTORIZACION,
+  DECISION,
+  SOLICITUD,
+} from '../solicitudes/estados';
+import { cerrarAutorizacion, haVencido } from './cierre';
+import { Acreditacion } from './entities/acreditacion.entity';
 import { Autorizacion } from './entities/autorizacion.entity';
 import { resumirToken } from './enlace';
 import { TEXTO_AUTORIZACION } from './texto-autorizacion';
@@ -49,7 +58,15 @@ export class ClienteService {
     if (!autorizacion) throw new NotFoundException('El enlace no es válido');
 
     const { solicitud } = autorizacion;
-    const vencida = haVencido(autorizacion, ahora);
+    // Una que ya se cerró o se retiró no pasa a vencida
+    const vencida =
+      (autorizacion.estado === AUTORIZACION.PENDIENTE ||
+        autorizacion.estado === AUTORIZACION.AUTORIZADA) &&
+      haVencido(autorizacion, ahora);
+    const propuesta = await buscarUltimaPropuesta(
+      this.db.manager,
+      solicitud.id,
+    );
     return {
       solicitud: {
         numero: solicitud.numero,
@@ -70,8 +87,7 @@ export class ClienteService {
       contenidoQr: vencida
         ? null
         : await this.contenidoQr(autorizacion.id, solicitud.numero),
-      // Todavía no hay propuestas (RF-09)
-      propuesta: null,
+      propuesta: propuesta && resumirPropuesta(propuesta),
     };
   }
 
@@ -82,13 +98,7 @@ export class ClienteService {
     ahora = new Date(),
   ): Promise<RespuestaAutorizacion> {
     return this.db.transaction(async (manager) => {
-      // La fila queda bloqueada hasta terminar: si el cliente toca dos veces el
-      // botón, la segunda petición espera y encuentra la respuesta ya guardada.
-      const autorizacion = await manager.findOne(Autorizacion, {
-        where: { enlaceHash: resumirToken(token) },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!autorizacion) throw new NotFoundException('El enlace no es válido');
+      const autorizacion = await this.bloquear(manager, token);
       if (autorizacion.estado !== AUTORIZACION.PENDIENTE) {
         throw new ConflictException('Esta solicitud ya tiene una respuesta');
       }
@@ -103,6 +113,79 @@ export class ClienteService {
         ? this.autorizar(manager, autorizacion, solicitud, ahora)
         : this.negar(manager, autorizacion, solicitud, ahora);
     });
+  }
+
+  // RF-04: mientras no haya propuesta, el cliente puede arrepentirse
+  async revocar(token: string, ahora = new Date()) {
+    return this.db.transaction(async (manager) => {
+      const autorizacion = await this.bloquear(manager, token);
+      if (autorizacion.estado !== AUTORIZACION.AUTORIZADA) {
+        throw new ConflictException('No hay una autorización para retirar');
+      }
+      const { idSolicitud } = autorizacion;
+      if (await buscarUltimaPropuesta(manager, idSolicitud)) {
+        throw new ConflictException(
+          'Ya hay una propuesta. Puedes aceptarla o rechazarla.',
+        );
+      }
+
+      await manager.update(
+        Autorizacion,
+        { id: autorizacion.id },
+        { estado: AUTORIZACION.REVOCADA, fechaRevocacion: ahora },
+      );
+      await manager.update(
+        Acreditacion,
+        { idAutorizacion: autorizacion.id },
+        { estado: ACREDITACION.REVOCADA, cuotaMaximaCifrada: null },
+      );
+      await manager.update(
+        Solicitud,
+        { id: idSolicitud },
+        { estado: SOLICITUD.SIN_AUTORIZACION, motivoRevision: null },
+      );
+      await this.anotar(manager, idSolicitud, 'retirar_autorizacion');
+      return { estado: SOLICITUD.SIN_AUTORIZACION };
+    });
+  }
+
+  // RF-11
+  async decidir(token: string, acepta: boolean, ahora = new Date()) {
+    return this.db.transaction(async (manager) => {
+      const autorizacion = await this.bloquear(manager, token);
+      const { idSolicitud } = autorizacion;
+      const propuesta = await buscarUltimaPropuesta(manager, idSolicitud);
+      if (!propuesta || propuesta.tipo === TIPO_PROPUESTA.NO_RECOMENDADO) {
+        throw new ConflictException('No hay un crédito propuesto para decidir');
+      }
+      if (
+        propuesta.decisionCliente ||
+        autorizacion.estado !== AUTORIZACION.AUTORIZADA
+      ) {
+        throw new ConflictException('Esta propuesta ya tiene una respuesta');
+      }
+
+      const decision = acepta ? DECISION.ACEPTADA : DECISION.RECHAZADA;
+      await manager.update(
+        Propuesta,
+        { id: propuesta.id },
+        { decisionCliente: decision, fechaDecision: ahora },
+      );
+      await cerrarAutorizacion(manager, autorizacion);
+      await this.anotar(manager, idSolicitud, `propuesta_${decision}`);
+      return { decision };
+    });
+  }
+
+  // La fila queda bloqueada hasta terminar: si el cliente toca dos veces el
+  // botón, la segunda petición espera y encuentra la respuesta ya guardada.
+  private async bloquear(manager: EntityManager, token: string) {
+    const autorizacion = await manager.findOne(Autorizacion, {
+      where: { enlaceHash: resumirToken(token) },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!autorizacion) throw new NotFoundException('El enlace no es válido');
+    return autorizacion;
   }
 
   private async negar(
@@ -121,7 +204,7 @@ export class ClienteService {
       { id: solicitud.id },
       { estado: SOLICITUD.SIN_AUTORIZACION },
     );
-    await this.anotar(manager, solicitud.id, 'autorizar', 'negada');
+    await this.anotar(manager, solicitud.id, 'no_autorizar');
     return { estado: SOLICITUD.SIN_AUTORIZACION };
   }
 
@@ -149,7 +232,7 @@ export class ClienteService {
       { id: autorizacion.id },
       { estado: AUTORIZACION.AUTORIZADA, fechaRespuesta: ahora, venceEn },
     );
-    await this.anotar(manager, solicitud.id, 'autorizar', 'autorizada');
+    await this.anotar(manager, solicitud.id, 'autorizar');
 
     if (respuesta.resultado === 'revision') {
       await manager.update(
@@ -157,12 +240,7 @@ export class ClienteService {
         { id: solicitud.id },
         { estado: SOLICITUD.EN_REVISION, motivoRevision: respuesta.motivo },
       );
-      await this.anotar(
-        manager,
-        solicitud.id,
-        'pedir_acreditacion',
-        'revision',
-      );
+      await this.anotar(manager, solicitud.id, 'enviar_a_revision');
       return { estado: SOLICITUD.EN_REVISION, motivo: respuesta.motivo };
     }
 
@@ -173,7 +251,7 @@ export class ClienteService {
       cuotaMaximaCifrada: this.cifrado.cifrar(datos.cuotaMaxima.toFixed(2)),
       mesesEvaluados: datos.mesesEvaluados,
       firma,
-      estado: ACREDITACION_EMITIDA,
+      estado: ACREDITACION.VIGENTE,
       fechaEmision: ahora,
       venceEn,
     });
@@ -182,7 +260,7 @@ export class ClienteService {
       { id: solicitud.id },
       { estado: SOLICITUD.AUTORIZADA },
     );
-    await this.anotar(manager, solicitud.id, 'pedir_acreditacion', 'emitida');
+    await this.anotar(manager, solicitud.id, 'emitir_acreditacion');
     return {
       estado: SOLICITUD.AUTORIZADA,
       contenidoQr: armarContenido(datos, firma),
@@ -190,11 +268,12 @@ export class ClienteService {
     };
   }
 
-  // Vuelve a armar el QR con lo guardado, por si el cliente cerró la app
+  // Vuelve a armar el QR con lo guardado, por si el cliente cerró la app.
+  // Cuando el almacén lo lee deja de mostrarse, porque ya no sirve.
   private async contenidoQr(idAutorizacion: string, numeroSolicitud: string) {
     const acreditacion = await this.db.manager.findOneBy(Acreditacion, {
       idAutorizacion,
-      estado: ACREDITACION_EMITIDA,
+      estado: ACREDITACION.VIGENTE,
     });
     if (!acreditacion?.cuotaMaximaCifrada) return null;
 
@@ -214,18 +293,13 @@ export class ClienteService {
     manager: EntityManager,
     idSolicitud: string,
     accion: string,
-    resultado: string,
   ) {
     await manager.insert(Bitacora, {
       idUsuario: null,
       idSolicitud,
       accion,
-      resultado,
+      resultado: PERMITIDO,
       detalle: 'Cliente, desde su enlace',
     });
   }
-}
-
-function haVencido(autorizacion: Autorizacion, ahora: Date): boolean {
-  return autorizacion.venceEn !== null && autorizacion.venceEn <= ahora;
 }

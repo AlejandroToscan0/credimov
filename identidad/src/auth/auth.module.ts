@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Bitacora } from '../bitacora/bitacora.entity';
 import { leerSecreto } from '../config/secretos';
 import { ParametrosModule } from '../parametros/parametros.module';
 import { UsuariosModule } from '../usuarios/usuarios.module';
@@ -11,6 +13,7 @@ import { SesionService } from './sesion.service';
 
 @Module({
   imports: [
+    TypeOrmModule.forFeature([Bitacora]),
     UsuariosModule,
     ParametrosModule,
     JwtModule.registerAsync({

@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { Bitacora } from '../bitacora/bitacora.entity';
 import { ParametrosService } from '../parametros/parametros.service';
 import { Rol } from '../usuarios/entities/rol.entity';
 import { Usuario } from '../usuarios/entities/usuario.entity';
@@ -25,6 +26,7 @@ function usuarioDePrueba(clave: string): Usuario {
 describe('AuthService', () => {
   let servicio: AuthService;
   const repositorio = { findOne: jest.fn(), save: jest.fn() };
+  const bitacora = { insert: jest.fn() };
   const jwt = { signAsync: jest.fn() };
   const valores: Record<string, number> = {
     intentos_login: 5,
@@ -41,6 +43,7 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: getRepositoryToken(Usuario), useValue: repositorio },
+        { provide: getRepositoryToken(Bitacora), useValue: bitacora },
         { provide: JwtService, useValue: jwt },
         { provide: ParametrosService, useValue: parametros },
       ],
@@ -71,6 +74,43 @@ describe('AuthService', () => {
       username: 'asesor1',
       roles: ['asesor'],
     });
+  });
+
+  it.each([
+    ['Clave123', 'permitido', null],
+    ['otra', 'rechazado', 'Clave incorrecta'],
+  ])(
+    'con la clave %s anota el ingreso como %s',
+    async (clave, resultado, detalle) => {
+      // Arrange
+      repositorio.findOne.mockResolvedValue(usuarioDePrueba('Clave123'));
+
+      // Act
+      await servicio.ingresar({ username: 'asesor1', clave }).catch(() => null);
+
+      // Assert
+      expect(bitacora.insert).toHaveBeenCalledWith({
+        idUsuario: 'u-1',
+        accion: 'ingresar',
+        resultado,
+        detalle,
+      });
+    },
+  );
+
+  it('no guarda lo que se escribió si el usuario no existe', async () => {
+    // Arrange
+    repositorio.findOne.mockResolvedValue(null);
+
+    // Act
+    await servicio
+      .ingresar({ username: 'MiClaveSecreta', clave: 'x' })
+      .catch(() => null);
+
+    // Assert
+    expect(JSON.stringify(bitacora.insert.mock.calls)).not.toContain(
+      'MiClaveSecreta',
+    );
   });
 
   it('rechaza una clave incorrecta', async () => {

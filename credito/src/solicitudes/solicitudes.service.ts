@@ -5,12 +5,15 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { Bitacora } from '../bitacora/bitacora.entity';
+import { Bitacora, PERMITIDO } from '../bitacora/bitacora.entity';
 import { Autorizacion } from '../cliente/entities/autorizacion.entity';
+import { bloquearAutorizacion } from '../cliente/cierre';
 import { crearEnlace } from '../cliente/enlace';
 import { TEXTO_AUTORIZACION } from '../cliente/texto-autorizacion';
 import { ParametrosService } from '../parametros/parametros.service';
 import { Persona } from '../personas/persona.entity';
+import { buscarUltimaPropuesta } from '../propuestas/buscar-propuesta';
+import { resumirPropuesta } from '../propuestas/propuesta.entity';
 import { calcularMontoYCuota } from './calculo-solicitud';
 import { CrearSolicitudDto } from './dto/crear-solicitud.dto';
 import { Solicitud } from './entities/solicitud.entity';
@@ -85,35 +88,34 @@ export class SolicitudesService {
   }
 
   async consultar(id: string, idAsesor: string) {
-    return resumir(await this.buscarDelAsesor(id, idAsesor));
+    const solicitud = await this.buscarDelAsesor(id, idAsesor);
+    // RF-10: con esto la web le avisa al asesor que ya hay respuesta
+    const propuesta = await buscarUltimaPropuesta(this.db.manager, id);
+    return {
+      ...resumir(solicitud),
+      propuesta: propuesta && resumirPropuesta(propuesta),
+    };
   }
 
   // El enlace completo no se guarda, así que reenviar es crear uno nuevo.
-  // El anterior deja de funcionar.
+  // El anterior deja de funcionar. Solo se puede mientras el cliente no responde:
+  // después, quien abra el enlace vería el QR con la cuota.
   async renovarEnlace(id: string, idAsesor: string, ahora = new Date()) {
-    const solicitud = await this.buscarDelAsesor(id, idAsesor);
-    if (solicitud.fechaCierre) {
-      throw new ConflictException('La solicitud ya está cerrada');
-    }
+    await this.buscarDelAsesor(id, idAsesor);
     const enlace = crearEnlace();
     const venceEn = await this.vencimientoEnlace(ahora);
 
     await this.db.transaction(async (manager) => {
-      const autorizacion = await manager.findOneOrFail(Autorizacion, {
-        where: { idSolicitud: id },
-        order: { fechaEnvio: 'DESC' },
-        lock: { mode: 'pessimistic_write' },
-      });
+      const autorizacion = await bloquearAutorizacion(manager, id);
+      if (autorizacion?.estado !== AUTORIZACION.PENDIENTE) {
+        throw new ConflictException(
+          'El cliente ya respondió o la solicitud está cerrada',
+        );
+      }
       await manager.update(
         Autorizacion,
         { id: autorizacion.id },
-        {
-          enlaceHash: enlace.hash,
-          // Si el cliente ya respondió, la vigencia que autorizó no se toca
-          ...(autorizacion.estado === AUTORIZACION.PENDIENTE
-            ? { venceEn }
-            : {}),
-        },
+        { enlaceHash: enlace.hash, venceEn },
       );
       await this.anotar(manager, idAsesor, id, 'renovar_enlace');
     });
@@ -179,7 +181,7 @@ export class SolicitudesService {
       idUsuario,
       idSolicitud,
       accion,
-      resultado: 'ok',
+      resultado: PERMITIDO,
     });
   }
 }

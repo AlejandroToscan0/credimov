@@ -244,7 +244,9 @@ describe('Identidad con PostgreSQL', () => {
       'select accion from bitacora order by fecha',
     );
 
-    expect(filas.map((fila) => fila.accion)).toEqual([
+    const cuentas = filas.filter(({ accion }) => accion !== 'ingresar');
+    expect(cuentas.length).toBeLessThan(filas.length);
+    expect(cuentas.map((fila) => fila.accion)).toEqual([
       'crear_cuenta',
       'verificar_cuenta',
       'deshabilitar_cuenta',

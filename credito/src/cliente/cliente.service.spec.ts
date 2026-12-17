@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { CifradoService } from '../comun/cifrado.service';
 import { EmisorService } from '../emisor/emisor.service';
 import { ParametrosService } from '../parametros/parametros.service';
+import { Propuesta } from '../propuestas/propuesta.entity';
 import { Solicitud } from '../solicitudes/entities/solicitud.entity';
 import { ClienteService } from './cliente.service';
 import { Acreditacion } from './entities/acreditacion.entity';
@@ -53,9 +54,18 @@ describe('ClienteService', () => {
     venceEn: new Date('2026-12-16T18:00:00Z'),
   };
 
+  // findOne sirve para dos tablas, por eso se contesta según cuál se pide
+  function responderCon(filas: { autorizacion: unknown; propuesta?: unknown }) {
+    manager.findOne.mockImplementation((entidad: unknown) =>
+      Promise.resolve(
+        entidad === Propuesta ? (filas.propuesta ?? null) : filas.autorizacion,
+      ),
+    );
+  }
+
   beforeEach(async () => {
     jest.clearAllMocks();
-    manager.findOne.mockResolvedValue(pendiente);
+    responderCon({ autorizacion: pendiente });
     const modulo: TestingModule = await Test.createTestingModule({
       providers: [
         ClienteService,
@@ -145,7 +155,7 @@ describe('ClienteService', () => {
       ['venció', { ...pendiente, venceEn: ahora }, 'El enlace venció'],
     ])('rechaza el enlace que %s', async (_caso, autorizacion, mensaje) => {
       // Arrange
-      manager.findOne.mockResolvedValue(autorizacion);
+      responderCon({ autorizacion });
 
       // Act
       const respuesta = servicio.responder('token', true, ahora);
@@ -153,6 +163,97 @@ describe('ClienteService', () => {
       // Assert
       await expect(respuesta).rejects.toThrow(mensaje);
       expect(emisor.pedirAcreditacion).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('revocar', () => {
+    const autorizada = { ...pendiente, estado: 'autorizada' };
+
+    it('anula el QR y borra la cuota', async () => {
+      // Arrange
+      responderCon({ autorizacion: autorizada });
+
+      // Act
+      const respuesta = await servicio.revocar('token', ahora);
+
+      // Assert
+      expect(respuesta).toEqual({ estado: 'sin_autorizacion' });
+      expect(manager.update).toHaveBeenCalledWith(
+        Acreditacion,
+        { idAutorizacion: 'a-1' },
+        { estado: 'revocada', cuotaMaximaCifrada: null },
+      );
+    });
+
+    it.each([
+      ['no ha autorizado', pendiente, null, 'No hay una autorización'],
+      ['ya hay propuesta', autorizada, { id: 'p-1' }, 'Ya hay una propuesta'],
+    ])('no se puede si %s', async (_caso, autorizacion, propuesta, mensaje) => {
+      // Arrange
+      responderCon({ autorizacion, propuesta });
+
+      // Act
+      const retiro = servicio.revocar('token', ahora);
+
+      // Assert
+      await expect(retiro).rejects.toThrow(mensaje);
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('decidir', () => {
+    const autorizacion = { ...pendiente, estado: 'autorizada' };
+    const propuesta = { id: 'p-1', tipo: 'parcial', decisionCliente: null };
+
+    it.each([
+      [true, 'aceptada'],
+      [false, 'rechazada'],
+    ])(
+      'si acepta es %s, queda %s y se cierra la autorización',
+      async (acepta, decision) => {
+        // Arrange
+        responderCon({ autorizacion, propuesta });
+
+        // Act
+        const respuesta = await servicio.decidir('token', acepta, ahora);
+
+        // Assert
+        expect(respuesta).toEqual({ decision });
+        expect(manager.update).toHaveBeenCalledWith(
+          Autorizacion,
+          { id: 'a-1' },
+          { estado: 'cerrada' },
+        );
+        expect(manager.update).toHaveBeenCalledWith(
+          Acreditacion,
+          { idAutorizacion: 'a-1' },
+          { cuotaMaximaCifrada: null },
+        );
+      },
+    );
+
+    it.each([
+      ['no hay propuesta', null, 'No hay un crédito propuesto'],
+      [
+        'el crédito no se recomendó',
+        { ...propuesta, tipo: 'no_recomendado' },
+        'No hay un crédito propuesto',
+      ],
+      [
+        'ya respondió',
+        { ...propuesta, decisionCliente: 'aceptada' },
+        'ya tiene una respuesta',
+      ],
+    ])('no se puede si %s', async (_caso, fila, mensaje) => {
+      // Arrange
+      responderCon({ autorizacion, propuesta: fila });
+
+      // Act
+      const decision = servicio.decidir('token', true, ahora);
+
+      // Assert
+      await expect(decision).rejects.toThrow(mensaje);
+      expect(manager.update).not.toHaveBeenCalled();
     });
   });
 
@@ -168,11 +269,13 @@ describe('ClienteService', () => {
 
     it('vuelve a mostrar el mismo QR si el cliente abre otra vez la app', async () => {
       // Arrange
-      manager.findOne.mockResolvedValue({
-        id: 'a-1',
-        estado: 'autorizada',
-        venceEn,
-        solicitud,
+      responderCon({
+        autorizacion: {
+          id: 'a-1',
+          estado: 'autorizada',
+          venceEn,
+          solicitud,
+        },
       });
       manager.findOneBy.mockResolvedValue(acreditacion);
 
@@ -186,11 +289,13 @@ describe('ClienteService', () => {
 
     it('no muestra el QR cuando la autorización venció', async () => {
       // Arrange
-      manager.findOne.mockResolvedValue({
-        id: 'a-1',
-        estado: 'autorizada',
-        venceEn: ahora,
-        solicitud,
+      responderCon({
+        autorizacion: {
+          id: 'a-1',
+          estado: 'autorizada',
+          venceEn: ahora,
+          solicitud,
+        },
       });
       manager.findOneBy.mockResolvedValue(acreditacion);
 
@@ -204,7 +309,7 @@ describe('ClienteService', () => {
 
     it('responde que el enlace no es válido si no lo encuentra', async () => {
       // Arrange
-      manager.findOne.mockResolvedValue(null);
+      responderCon({ autorizacion: null });
 
       // Act
       const consulta = servicio.consultar('token', ahora);
