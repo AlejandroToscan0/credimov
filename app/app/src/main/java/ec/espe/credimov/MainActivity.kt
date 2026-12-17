@@ -1,7 +1,9 @@
 package ec.espe.credimov
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,7 +23,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Íconos oscuros arriba, porque el fondo siempre es claro
+        val claro = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = claro, navigationBarStyle = claro)
         setContent {
             val estado by modelo.estado.collectAsStateWithLifecycle()
             val ciclo = LocalLifecycleOwner.current
@@ -57,6 +61,9 @@ class MainActivity : ComponentActivity() {
                         decidir = modelo::decidir,
                         actualizar = modelo::actualizar,
                         salir = modelo::salir,
+                        entrarAlBanco = modelo::entrarAlBanco,
+                        elegir = modelo::elegir,
+                        salirDelBanco = modelo::salirDelBanco,
                     ),
                 )
             }

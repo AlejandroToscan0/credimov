@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import './ingreso.css'
+import MarcoIngreso, { CampoClave } from './MarcoIngreso.jsx'
 
 export default function ActivarCuenta({ alActivar, alReenviar }) {
   const [activada, setActivada] = useState(false)
@@ -42,43 +42,41 @@ export default function ActivarCuenta({ alActivar, alReenviar }) {
 
   if (activada) {
     return (
-      <main className="ingreso">
-        <section className="ingreso-panel" aria-labelledby="titulo-activada">
-          <h1 id="titulo-activada" role="status">Cuenta activa</h1>
-          <p>Ya puedes entrar con tu usuario y la clave que acabas de poner.</p>
-          <p><a href="/ingreso">Ir al ingreso</a></p>
-        </section>
-      </main>
+      <MarcoIngreso titulo="titulo-activada">
+        <h1 id="titulo-activada">Cuenta activa</h1>
+        <p role="status">Ya puedes entrar con tu usuario y la clave que acabas de poner.</p>
+        <p><a className="boton" href="/ingreso">Ir al ingreso</a></p>
+      </MarcoIngreso>
     )
   }
 
   return (
-    <main className="ingreso">
-      <section className="ingreso-panel" aria-labelledby="titulo-activar">
-        <h1 id="titulo-activar">Activar cuenta</h1>
-        <p>Escribe el código de 6 dígitos que llegó a tu correo y pon tu clave.</p>
+    <MarcoIngreso titulo="titulo-activar">
+      <h1 id="titulo-activar">Activar cuenta</h1>
+      <p>Escribe el código de 6 dígitos que llegó a tu correo y pon tu clave.</p>
 
-        <form className="ingreso-formulario" onSubmit={activar} aria-busy={enviando}>
-          <label htmlFor="correo">Correo</label>
-          <input id="correo" name="correo" type="email" autoComplete="email" ref={correo} disabled={enviando} required />
+      <form className="ingreso-formulario" onSubmit={activar} aria-busy={enviando}>
+        {aviso && <p className="ingreso-aviso" role="status">{aviso}</p>}
+        {error && <p className="ingreso-bloqueo" role="alert">{error}</p>}
 
-          <label htmlFor="codigo">Código</label>
-          <input id="codigo" name="codigo" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" title="Son 6 dígitos" maxLength={6} disabled={enviando} required />
+        <label htmlFor="correo">Correo</label>
+        <input id="correo" name="correo" type="email" autoComplete="email" ref={correo} disabled={enviando} required />
 
-          <label htmlFor="claveNueva">Clave nueva (mínimo 10 caracteres)</label>
-          <input id="claveNueva" name="claveNueva" type="password" autoComplete="new-password" minLength={10} maxLength={72} disabled={enviando} required />
+        <label htmlFor="codigo">Código</label>
+        <input id="codigo" name="codigo" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" title="Son 6 dígitos" maxLength={6} disabled={enviando} required />
 
-          <label htmlFor="repetida">Repite la clave</label>
-          <input id="repetida" name="repetida" type="password" autoComplete="new-password" disabled={enviando} required />
+        <label htmlFor="claveNueva">Clave nueva</label>
+        <span className="nota" id="nota-clave">Mínimo 10 caracteres</span>
+        <CampoClave id="claveNueva" autoComplete="new-password" minLength={10} maxLength={72} disabled={enviando} aria-describedby="nota-clave" required />
 
-          <button type="submit" disabled={enviando}>{enviando ? 'Enviando…' : 'Activar'}</button>
-          <button type="button" className="boton-secundario" onClick={reenviar} disabled={enviando}>Enviar otro código</button>
-          {aviso && <p role="status">{aviso}</p>}
-          {error && <p className="ingreso-bloqueo" role="alert">{error}</p>}
-        </form>
+        <label htmlFor="repetida">Repite la clave</label>
+        <CampoClave id="repetida" autoComplete="new-password" disabled={enviando} required />
 
-        <a href="/ingreso">Volver al ingreso</a>
-      </section>
-    </main>
+        <button type="submit" disabled={enviando}>{enviando ? 'Enviando…' : 'Activar cuenta'}</button>
+        <button type="button" className="boton-secundario" onClick={reenviar} disabled={enviando}>Enviar otro código</button>
+      </form>
+
+      <p><a href="/ingreso">Volver al ingreso</a></p>
+    </MarcoIngreso>
   )
 }

@@ -15,5 +15,6 @@ import { Acreditacion } from './entities/acreditacion.entity';
   ],
   controllers: [ClienteController],
   providers: [ClienteService, CifradoService],
+  exports: [ClienteService],
 })
 export class ClienteModule {}

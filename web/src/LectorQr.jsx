@@ -53,6 +53,10 @@ export default function LectorQr({ alLeer }) {
     }
   }, [alLeer])
 
-  if (error) return <p className="solicitud-error" role="alert">{error}</p>
-  return <video ref={video} className="lector-qr" muted playsInline aria-label="Cámara para leer el QR del cliente" />
+  if (error) return <p className="aviso-error" role="alert">{error}</p>
+  return (
+    <div className="lector">
+      <video ref={video} muted playsInline aria-label="Cámara para leer el QR del cliente" />
+    </div>
+  )
 }
