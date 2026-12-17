@@ -9,21 +9,25 @@ function mostrarMonto(centavos) {
   return centavos === null ? '—' : moneda.format(centavos / 100)
 }
 
-function CampoSolicitud({ nombre, etiqueta, error, opcional = false, ...atributos }) {
-  const idError = `error-${nombre}`
+function CampoSolicitud({ nombre, etiqueta, ayuda, dolares = false, error, opcional = false, ...atributos }) {
+  const descripciones = [ayuda && `ayuda-${nombre}`, error && `error-${nombre}`].filter(Boolean).join(' ')
+  const campo = (
+    <input
+      id={nombre}
+      name={nombre}
+      required={!opcional}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={descripciones || undefined}
+      {...atributos}
+    />
+  )
 
   return (
     <div className="solicitud-campo">
       <label htmlFor={nombre}>{etiqueta}</label>
-      <input
-        id={nombre}
-        name={nombre}
-        required={!opcional}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? idError : undefined}
-        {...atributos}
-      />
-      {error && <span id={idError} className="solicitud-error">{error}</span>}
+      {dolares ? <div className="con-signo"><span aria-hidden="true">$</span>{campo}</div> : campo}
+      {error && <span id={`error-${nombre}`} className="solicitud-error">{error}</span>}
+      {ayuda && <span id={`ayuda-${nombre}`} className="ayuda">{ayuda}</span>}
     </div>
   )
 }
@@ -84,41 +88,49 @@ export default function SolicitudNueva({ alRegistrar }) {
   }
 
   return (
-    <section className="solicitud" aria-labelledby="titulo-solicitud">
-      <h2 id="titulo-solicitud">Nueva solicitud de crédito</h2>
-
-      <form onSubmit={enviar} aria-busy={enviando}>
-        <fieldset className="solicitud-grupo">
-          <legend>Cliente</legend>
-          <CampoSolicitud etiqueta="Cédula" inputMode="numeric" maxLength={10} {...datosCampo('cedula')} />
-          <CampoSolicitud etiqueta="Nombres" maxLength={80} {...datosCampo('nombres')} />
-          <CampoSolicitud etiqueta="Apellidos" maxLength={80} {...datosCampo('apellidos')} />
-          <CampoSolicitud etiqueta="Celular" type="tel" maxLength={15} {...datosCampo('celular')} />
-          <CampoSolicitud etiqueta="Correo (opcional)" type="email" opcional {...datosCampo('correo')} />
-        </fieldset>
-
-        <fieldset className="solicitud-grupo">
-          <legend>Producto y monto</legend>
-          <CampoSolicitud etiqueta="Producto" maxLength={150} {...datosCampo('producto')} />
-          <CampoSolicitud etiqueta="Precio de venta (USD)" type="number" min="0.01" step="0.01" {...datosCampo('precio')} />
-          <CampoSolicitud etiqueta="Entrada (USD)" type="number" min="0" step="0.01" {...datosCampo('entrada')} />
-          <label>
-            Monto a financiar (USD)
-            <output htmlFor="precio entrada">{mostrarMonto(monto)}</output>
-          </label>
-          <CampoSolicitud etiqueta="Plazo en meses" type="number" min="1" step="1" {...datosCampo('plazo')} />
-          <label>
-            Cuota referencial sin intereses (USD)
-            <output htmlFor="precio entrada plazo">{mostrarMonto(cuota)}</output>
-          </label>
-        </fieldset>
-
-        <div className="solicitud-acciones">
-          <a href="/solicitudes">Cancelar</a>
-          <button type="submit" disabled={!alRegistrar || enviando}>{enviando ? 'Guardando…' : 'Registrar solicitud'}</button>
+    <>
+      <div className="titulo-pagina">
+        <div>
+          <h1>Nueva solicitud de crédito</h1>
+          <p>Todos los campos son obligatorios, menos el correo.</p>
         </div>
-        {mensaje && <p className="solicitud-error" role="alert">{mensaje}</p>}
+      </div>
+
+      <form className="con-resumen" onSubmit={enviar} aria-busy={enviando} noValidate>
+        <div>
+          <fieldset className="solicitud-grupo">
+            <legend>Cliente</legend>
+            <CampoSolicitud etiqueta="Cédula" ayuda="10 dígitos, sin guion" inputMode="numeric" maxLength={10} autoComplete="off" {...datosCampo('cedula')} />
+            <CampoSolicitud etiqueta="Celular" ayuda="Desde ahí va a autorizar" type="tel" maxLength={15} autoComplete="off" {...datosCampo('celular')} />
+            <CampoSolicitud etiqueta="Nombres" maxLength={80} autoComplete="off" {...datosCampo('nombres')} />
+            <CampoSolicitud etiqueta="Apellidos" maxLength={80} autoComplete="off" {...datosCampo('apellidos')} />
+            <CampoSolicitud etiqueta="Correo (opcional)" type="email" opcional autoComplete="off" {...datosCampo('correo')} />
+          </fieldset>
+
+          <fieldset className="solicitud-grupo">
+            <legend>Producto y pago</legend>
+            <CampoSolicitud etiqueta="Producto" maxLength={150} autoComplete="off" {...datosCampo('producto')} />
+            <CampoSolicitud etiqueta="Precio de venta" dolares inputMode="decimal" autoComplete="off" {...datosCampo('precio')} />
+            <CampoSolicitud etiqueta="Entrada" ayuda="Lo que paga hoy. Si no da nada, escribe 0" dolares inputMode="decimal" autoComplete="off" {...datosCampo('entrada')} />
+            <CampoSolicitud etiqueta="Plazo en meses" inputMode="numeric" autoComplete="off" {...datosCampo('plazo')} />
+          </fieldset>
+
+          {mensaje && <p className="aviso-error" role="alert">{mensaje}</p>}
+          <div className="solicitud-acciones">
+            <a className="boton-secundario" href="/solicitudes">Cancelar</a>
+            <button type="submit" disabled={!alRegistrar || enviando}>{enviando ? 'Guardando…' : 'Registrar solicitud'}</button>
+          </div>
+        </div>
+
+        <aside className="cuentas-compra" aria-labelledby="titulo-cuentas-compra">
+          <h2 id="titulo-cuentas-compra">Lo que pide el cliente</h2>
+          <dl>
+            <div><dt>Monto a financiar</dt><dd><output htmlFor="precio entrada">{mostrarMonto(monto)}</output></dd></div>
+            <div className="total"><dt>Cuota mensual</dt><dd><output htmlFor="precio entrada plazo">{mostrarMonto(cuota)}</output></dd></div>
+          </dl>
+          <p>Es referencial y sin intereses. Se calcula mientras escribes.</p>
+        </aside>
       </form>
-    </section>
+    </>
   )
 }

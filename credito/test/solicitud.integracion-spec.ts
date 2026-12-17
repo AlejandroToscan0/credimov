@@ -532,7 +532,73 @@ describe('Proceso de crédito con PostgreSQL', () => {
     expect(ids).not.toContain(sinLeer.id);
   });
 
-  it('I23 si el emisor está apagado queda en revisión, no negada', async () => {
+  describe('desde el banco del cliente', () => {
+    const cedula = '0000000004';
+    const banco = (clave = process.env.EMISOR_CLAVE_SERVICIO ?? '') => ({
+      'x-clave-servicio': clave,
+      'x-cliente-cedula': cedula,
+    });
+    const enviar = (id: string, accion: string, cuerpo: object, de = cedula) =>
+      http()
+        .post(`/banco/solicitudes/${id}/${accion}`)
+        .set({ ...banco(), 'x-cliente-cedula': de })
+        .send(cuerpo);
+
+    it('I23 el cliente autoriza y decide sin abrir el enlace', async () => {
+      // Arrange
+      const { id } = await registrar({ cedula });
+
+      // Act
+      const autorizada = await enviar(id, 'autorizacion', { autoriza: true });
+      const { contenidoQr } = autorizada.body as { contenidoQr: string };
+      await verificar(contenidoQr).expect(200);
+      await proponer(id, { tipo: 'parcial', monto: 950 }).expect(201);
+      const decidida = await enviar(id, 'decision', { acepta: true });
+
+      // Assert
+      expect(decidida.body).toEqual({ decision: 'aceptada' });
+      await vender(id, { tipo: 'credito', formaPago: 'efectivo' }).expect(201);
+      const anotadas = await db.query<Array<{ accion: string }>>(
+        `select accion from bitacora
+          where id_solicitud = $1 and detalle = 'Cliente, desde su banco'`,
+        [id],
+      );
+      expect(anotadas.map(({ accion }) => accion)).toEqual(
+        expect.arrayContaining(['autorizar', 'propuesta_aceptada']),
+      );
+    });
+
+    it('I24 solo ve sus solicitudes y no puede tocar las de otro', async () => {
+      // Arrange
+      const propia = await registrar({ cedula });
+      const ajena = await registrar();
+
+      // Act
+      const lista = await http().get('/banco/solicitudes').set(banco());
+      const intento = await enviar(ajena.id, 'autorizacion', {
+        autoriza: true,
+      });
+
+      // Assert
+      const { solicitudes } = lista.body as { solicitudes: { id: string }[] };
+      const ids = solicitudes.map(({ id }) => id);
+      expect(ids).toContain(propia.id);
+      expect(ids).not.toContain(ajena.id);
+      expect(intento.status).toBe(404);
+    });
+
+    it('I25 sin la clave de servicio no contesta', async () => {
+      // Act
+      const respuesta = await http()
+        .get('/banco/solicitudes')
+        .set(banco('otra-clave'));
+
+      // Assert
+      expect(respuesta.status).toBe(401);
+    });
+  });
+
+  it('I26 si el emisor está apagado queda en revisión, no negada', async () => {
     const solicitud = await registrar();
     await new Promise((listo) => {
       emisor.close(listo);
@@ -547,7 +613,7 @@ describe('Proceso de crédito con PostgreSQL', () => {
     });
   });
 
-  it('I24 la bitácora guarda cada paso sin montos', async () => {
+  it('I27 la bitácora guarda cada paso sin montos', async () => {
     const filas = await db.query<
       Array<{ accion: string; resultado: string; detalle: string | null }>
     >('select accion, resultado, detalle from bitacora');

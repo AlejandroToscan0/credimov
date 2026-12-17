@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { nombreEstado } from './estados.js'
+import Icono from './Icono.jsx'
 import LectorQr from './LectorQr.jsx'
-import { moneda } from './moneda.js'
+import { TablaSolicitudes } from './Solicitudes.jsx'
 import './solicitud.css'
 
 export default function Evaluaciones({ alListar, alVerificar }) {
@@ -49,58 +50,60 @@ export default function Evaluaciones({ alListar, alVerificar }) {
   }
 
   return (
-    <section className="solicitud" aria-labelledby="titulo-evaluacion">
-      <h2 id="titulo-evaluacion">Evaluación</h2>
-      <form className="enlace-cliente" onSubmit={enviar} aria-busy={verificando}>
-        <h3>Leer el QR del cliente</h3>
-        <p>El cliente lo tiene en su celular después de autorizar. Cada QR se puede leer una sola vez.</p>
-        {camara && <LectorQr alLeer={verificar} />}
-        <button type="button" className="boton-secundario" onClick={() => { setError(''); setCamara(!camara) }} disabled={verificando}>
-          {camara ? 'Cerrar cámara' : 'Usar la cámara'}
-        </button>
-        <div className="solicitud-campo campo-codigo">
-          <label htmlFor="contenido">O pega aquí el código</label>
-          <input
-            id="contenido"
-            value={contenido}
-            onChange={(evento) => setContenido(evento.target.value)}
-            autoComplete="off"
-            spellCheck="false"
-            readOnly={verificando}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? 'error-contenido' : undefined}
-          />
-          {error && <span id="error-contenido" className="solicitud-error" role="alert">{error}</span>}
+    <>
+      <div className="titulo-pagina">
+        <div>
+          <h1>Evaluación</h1>
+          <p>Lee el QR que el cliente tiene en su celular. Cada uno sirve una sola vez.</p>
         </div>
-        <div className="solicitud-acciones">
-          <button type="submit">{verificando ? 'Verificando…' : 'Verificar código'}</button>
-        </div>
+      </div>
+
+      {error && <p id="error-contenido" className="aviso-error" role="alert">{error}</p>}
+      <form className="leer-qr" onSubmit={enviar} aria-busy={verificando}>
+        <section className="tarjeta" aria-labelledby="titulo-camara">
+          <h2 id="titulo-camara">Con la cámara</h2>
+          {camara
+            ? <LectorQr alLeer={verificar} />
+            : <p>Acerca el celular del cliente a la cámara, con el brillo alto.</p>}
+          <button type="button" className={camara ? 'boton-secundario' : 'boton'} onClick={() => { setError(''); setCamara(!camara) }} disabled={verificando}>
+            <Icono nombre={camara ? 'equis' : 'camara'} />{camara ? 'Cerrar cámara' : 'Usar la cámara'}
+          </button>
+        </section>
+        <section className="tarjeta" aria-labelledby="titulo-codigo">
+          <h2 id="titulo-codigo">Con el código</h2>
+          <div className="solicitud-campo">
+            <label htmlFor="contenido">Código del cliente</label>
+            <input
+              id="contenido"
+              value={contenido}
+              onChange={(evento) => setContenido(evento.target.value)}
+              autoComplete="off"
+              spellCheck="false"
+              readOnly={verificando}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'error-contenido' : 'ayuda-contenido'}
+            />
+            <span id="ayuda-contenido" className="ayuda">Empieza con CREDIMOV|ACRED. El cliente lo copia desde la app</span>
+          </div>
+          <div className="solicitud-acciones">
+            <button type="submit">{verificando ? 'Verificando…' : 'Verificar código'}</button>
+          </div>
+        </section>
       </form>
 
-      <h3>Solicitudes leídas</h3>
-      {errorLista && <p className="solicitud-error" role="alert">{errorLista}</p>}
-      {!errorLista && !evaluaciones && <p role="status">Cargando…</p>}
-      {evaluaciones?.length === 0 && <p>Todavía no hay ninguna. Aparecen aquí cuando lees el QR.</p>}
-      {evaluaciones?.length > 0 && (
-        <div className="tabla">
-          <table>
-            <thead>
-              <tr><th>Número</th><th>Cliente</th><th>Producto</th><th className="numero">Cuota pedida</th><th>Estado</th></tr>
-            </thead>
-            <tbody>
-              {evaluaciones.map((solicitud) => (
-                <tr key={solicitud.id}>
-                  <td><a href={`/evaluacion/${solicitud.id}`}>{solicitud.numero}</a></td>
-                  <td>{solicitud.cliente}</td>
-                  <td>{solicitud.producto}</td>
-                  <td className="numero">{moneda.format(solicitud.cuotaPedida)}</td>
-                  <td>{solicitud.estado === 'autorizada' ? 'Falta la propuesta' : nombreEstado(solicitud.estado)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <h2 className="subtitulo">Solicitudes leídas</h2>
+      {errorLista && <p className="aviso-error" role="alert">{errorLista}</p>}
+      {!errorLista && !evaluaciones && <p role="status">Cargando solicitudes…</p>}
+      {evaluaciones?.length === 0 && (
+        <div className="vacio"><p>Todavía no hay ninguna. Aparecen aquí cuando lees el QR.</p></div>
       )}
-    </section>
+      {evaluaciones?.length > 0 && (
+        <TablaSolicitudes
+          solicitudes={evaluaciones}
+          base="/evaluacion"
+          nombrar={(estado) => (estado === 'autorizada' ? 'Falta la propuesta' : nombreEstado(estado))}
+        />
+      )}
+    </>
   )
 }

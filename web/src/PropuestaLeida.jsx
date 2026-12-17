@@ -1,22 +1,22 @@
+import EtiquetaEstado from './EtiquetaEstado.jsx'
 import { explicarPropuesta, nombreTipo } from './propuesta.js'
+import './solicitud.css'
 
 const respuestas = {
-  aceptada: 'El cliente aceptó.',
-  rechazada: 'El cliente no aceptó.',
+  aceptada: ['bien', 'El cliente aceptó'],
+  rechazada: ['alto', 'El cliente no aceptó'],
 }
 
 export default function PropuestaLeida({ propuesta }) {
-  const pendiente = propuesta.tipo === 'no_recomendado'
-    ? null
-    : 'Falta que el cliente responda desde su celular.'
+  const pendiente = propuesta.tipo === 'no_recomendado' ? null : ['espera', 'Falta la respuesta del cliente']
   const respuesta = respuestas[propuesta.decision] ?? pendiente
 
   return (
-    <div className="enlace-cliente" role="status">
-      <h3>{nombreTipo(propuesta.tipo)}</h3>
+    <section className="tarjeta" aria-labelledby="titulo-propuesta" role="status">
+      <h2 id="titulo-propuesta">{nombreTipo(propuesta.tipo)}</h2>
       <p>{explicarPropuesta(propuesta)}</p>
       <p>Motivo: {propuesta.motivo}</p>
-      {respuesta && <p><strong>{respuesta}</strong></p>}
-    </div>
+      {respuesta && <EtiquetaEstado tono={respuesta[0]}>{respuesta[1]}</EtiquetaEstado>}
+    </section>
   )
 }

@@ -65,3 +65,25 @@ test('deja de vigilar cuando se cierra la sesión', (contexto) => {
   // Assert
   assert.equal(alVencer.mock.callCount(), 0)
 })
+
+test('avisa un minuto antes y quita el aviso si la persona sigue', (contexto) => {
+  // Arrange
+  contexto.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const objetivo = new globalThis.EventTarget()
+  const alVencer = contexto.mock.fn()
+  const avisos = []
+  vigilarInactividad(alVencer, { objetivo, limiteMs: 15 * MINUTO, alAvisar: (hay) => avisos.push(hay) })
+
+  // Act
+  contexto.mock.timers.tick(14 * MINUTO)
+  objetivo.dispatchEvent(new globalThis.Event('pointermove'))
+  contexto.mock.timers.tick(13 * MINUTO)
+
+  // Assert
+  assert.deepEqual(avisos, [true, false])
+  assert.equal(alVencer.mock.callCount(), 0)
+  contexto.mock.timers.tick(MINUTO)
+  assert.deepEqual(avisos, [true, false, true])
+  contexto.mock.timers.tick(MINUTO)
+  assert.equal(alVencer.mock.callCount(), 1)
+})

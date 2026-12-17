@@ -64,16 +64,19 @@ services:
       db:
         condition: service_healthy
 
-  # Hace de banco: no usa la base y es el único con la clave privada
+  # Hace de banco: no usa la base y es el único con la clave privada. También
+  # atiende el portal del banco, por eso la web y el celular llegan a este puerto.
   emisor:
     build: ./emisor
     environment:
       EMISOR_CLAVE_SERVICIO: ${EMISOR_CLAVE_SERVICIO}
       EMISOR_CLAVE_PRIVADA: /claves/emisor_privada.pem
+      BANCO_CLAVE_DEMO: ${BANCO_CLAVE_DEMO}
+      CREDITO_URL: http://credito:3002
     volumes:
       - ./claves/emisor_privada.pem:/claves/emisor_privada.pem:ro
     ports:
-      - "127.0.0.1:3003:3003"
+      - "3003:3003"
 
   # API anterior. Se quita cuando la web use solo los servicios nuevos.
   api:

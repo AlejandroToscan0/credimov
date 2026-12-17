@@ -58,6 +58,29 @@ export function evaluarCapacidad(
   };
 }
 
+// Lo mismo que usa la RN-01, pero para mostrárselo al cliente en su banco
+export function promediosMensuales(movimientos: readonly MovimientoSimulado[]) {
+  const validos = clasificarMovimientos(movimientos);
+  const meses = [
+    ...new Set(
+      validos
+        .filter(({ clasificacion }) => clasificacion !== 'duplicado')
+        .map(mesDe),
+    ),
+  ];
+  const promedio = (clasificacion: Clasificacion) =>
+    meses.length === 0
+      ? 0
+      : Math.round(
+          sumar(totalesPorMes(validos, clasificacion, meses)) / meses.length,
+        ) / 100;
+  return {
+    ingresos: promedio('ingreso_recurrente'),
+    gastosFijos: promedio('gasto_fijo'),
+    meses: meses.length,
+  };
+}
+
 // RN-05. El documento no da la fórmula: usamos la del prototipo,
 // (mes más alto − mes más bajo) / promedio.
 export function variacion(totales: readonly number[]): number {

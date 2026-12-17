@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { moneda } from './moneda.js'
 import { FORMAS_PAGO } from './propuesta.js'
+import './solicitud.css'
 
 // Última parte del proceso: la venta o que el cliente desista
 export default function CierreSolicitud({ propuesta, alVender, alDesistir }) {
@@ -37,9 +38,9 @@ export default function CierreSolicitud({ propuesta, alVender, alDesistir }) {
   }
 
   return (
-    <form className="enlace-cliente" onSubmit={vender} aria-busy={enviando}>
-      <h3>{aCredito ? 'Registrar venta a crédito' : 'Registrar venta con pago habitual'}</h3>
-      {aCredito && propuesta.diferencia > 0 && <p>El cliente paga ahora {moneda.format(propuesta.diferencia)}.</p>}
+    <form className="tarjeta" onSubmit={vender} aria-busy={enviando}>
+      <h2>{aCredito ? 'Registrar venta a crédito' : 'Registrar venta con pago habitual'}</h2>
+      {aCredito && propuesta.diferencia > 0 && <p>Cobra ahora la diferencia de <strong>{moneda.format(propuesta.diferencia)}</strong>.</p>}
       {aCredito && propuesta.diferencia === 0 && <p>El crédito cubre todo, no hay diferencia por cobrar.</p>}
       {!aCredito && <p>La compra se paga sin crédito y la solicitud se cierra.</p>}
       {pideFormaPago && (
@@ -52,7 +53,7 @@ export default function CierreSolicitud({ propuesta, alVender, alDesistir }) {
           ))}
         </fieldset>
       )}
-      {error && <p className="solicitud-error" role="alert">{error}</p>}
+      {error && <p className="aviso-error" role="alert">{error}</p>}
       {confirmando ? (
         <div role="group" aria-label="Confirmar que el cliente desiste">
           <p>La solicitud se cierra sin venta y no se puede volver a abrir.</p>

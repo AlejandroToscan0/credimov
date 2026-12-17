@@ -50,6 +50,7 @@ describe('POST /acreditaciones', () => {
     writeFileSync(archivo, privateKey.export({ type: 'pkcs8', format: 'pem' }));
     process.env.EMISOR_CLAVE_PRIVADA = archivo;
     process.env.EMISOR_CLAVE_SERVICIO = clave;
+    process.env.BANCO_CLAVE_DEMO = '123456';
     const modulo = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
