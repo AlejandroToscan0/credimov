@@ -60,7 +60,6 @@ class MainActivity : ComponentActivity() {
                         revocar = modelo::revocar,
                         decidir = modelo::decidir,
                         actualizar = modelo::actualizar,
-                        salir = modelo::salir,
                         entrarAlBanco = modelo::entrarAlBanco,
                         elegir = modelo::elegir,
                         salirDelBanco = modelo::salirDelBanco,

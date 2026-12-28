@@ -25,3 +25,8 @@ fun vistaDePrueba(
     contenidoQr = contenidoQr,
     propuesta = propuesta,
 )
+
+val cuentaDePrueba = Cuenta(
+    "María Vera", "2200000004", 230.0, 420.0, 220.0,
+    listOf(Movimiento("2026-11-01", true, null, 420.0, "ingreso_recurrente")),
+)

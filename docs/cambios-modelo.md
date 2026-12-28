@@ -26,6 +26,6 @@ No se agregaron tablas ni columnas, se usaron `propuesta` y `venta` como estaban
 
 La base no cambió. Los titulares, saldos y movimientos están en el código del `emisor`, y las sesiones del banco en su memoria.
 
-En `bitacora.detalle` ahora se distingue si el cliente respondió desde su enlace o desde su banco.
+El cliente ya no responde con el enlace solo: tiene que entrar a su banco, y el enlace se abre ahí. Si la solicitud es de otra cédula se guarda `abrir_enlace` como rechazado en la bitácora.
 
 El documento v1.1 dice que el cliente no tiene cuenta. Sigue sin tenerla en el almacén, pero ahora entra a su banco con cédula y clave. Hay que ponerlo en la siguiente versión del documento.

@@ -12,6 +12,7 @@ import {
 import type { Request } from 'express';
 import { BancoService } from './banco.service';
 import { CreditoService } from './credito.service';
+import { AbrirEnlaceDto } from './dto/abrir-enlace.dto';
 import { IngresarDto } from './dto/ingresar.dto';
 import { AutorizarDto, DecidirDto } from './dto/respuestas.dto';
 import { leerToken, SesionGuard } from './sesion.guard';
@@ -50,6 +51,18 @@ export class BancoController {
   @UseGuards(SesionGuard)
   solicitudes(@Req() { cedula }: PeticionCliente) {
     return this.banco.consultarSolicitudes(cedula);
+  }
+
+  // El QR del asesor se lee con la sesión abierta. El almacén revisa que la
+  // solicitud sea de quien entró.
+  @Post('solicitudes/enlace')
+  @HttpCode(200)
+  @UseGuards(SesionGuard)
+  abrirEnlace(
+    @Req() { cedula }: PeticionCliente,
+    @Body() { token }: AbrirEnlaceDto,
+  ) {
+    return this.credito.enviar(cedula, '/enlace', { token });
   }
 
   @Post('solicitudes/:id/autorizacion')

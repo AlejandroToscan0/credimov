@@ -27,10 +27,9 @@ class PantallasTest {
     val pantalla = createComposeRule()
 
     private fun mostrar(vista: Vista?, acciones: Acciones = Acciones(), ocupado: Boolean = false) {
-        val token = if (vista == null) null else "token"
-        pantalla.setContent {
-            TemaCrediMov { Aplicacion(Estado(SERVIDOR_EMULADOR, token, vista, ocupado), acciones) }
-        }
+        val solicitudes = listOfNotNull(vista).map { SolicitudBanco("s-1", it) }
+        val banco = SesionBanco("sesion", cuentaDePrueba, Almacen(40, 80.0, null, solicitudes), "s-1")
+        pantalla.setContent { Aplicacion(Estado(SERVIDOR_EMULADOR, ocupado, banco = banco), acciones) }
     }
 
     @Test

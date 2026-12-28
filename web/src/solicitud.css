@@ -32,6 +32,19 @@
   margin-block-start: 0.25rem;
 }
 
+details.tarjeta > summary {
+  min-height: 1.75rem;
+  color: var(--azul-credimov);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+details.tarjeta > .tarjeta {
+  margin-block-start: 1rem;
+  padding: 0;
+  border: 0;
+}
+
 /* ---------- Recorrido de cinco pasos ---------- */
 
 .recorrido {

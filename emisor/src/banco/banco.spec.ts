@@ -141,6 +141,23 @@ describe('Portal del banco', () => {
     },
   );
 
+  it('lee el QR del asesor solo con la sesión abierta', async () => {
+    // Arrange
+    const token = 'x'.repeat(43);
+    const leer = () => http().post('/banco/solicitudes/enlace').send({ token });
+    const sesion = await entrar();
+    responde(200, { id });
+
+    // Act
+    const sinSesion = await leer();
+    const conSesion = await leer().set(sesion);
+
+    // Assert
+    expect(sinSesion.status).toBe(401);
+    expect(conSesion.body).toEqual({ id });
+    expect(almacen).toHaveBeenCalledTimes(1);
+  });
+
   it('muestra el motivo cuando el almacén no acepta la acción', async () => {
     // Arrange
     const sesion = await entrar();

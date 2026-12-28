@@ -91,7 +91,7 @@ describe('ClienteService', () => {
       });
 
       // Act
-      const respuesta = await servicio.responder('token', true, ahora);
+      const respuesta = await servicio.responder('hash', true, ahora);
 
       // Assert
       expect(respuesta).toEqual({
@@ -112,7 +112,7 @@ describe('ClienteService', () => {
 
     it('si no autoriza, no consulta al emisor', async () => {
       // Act
-      const respuesta = await servicio.responder('token', false, ahora);
+      const respuesta = await servicio.responder('hash', false, ahora);
 
       // Assert
       expect(respuesta).toEqual({ estado: 'sin_autorizacion' });
@@ -132,7 +132,7 @@ describe('ClienteService', () => {
       });
 
       // Act
-      const respuesta = await servicio.responder('token', true, ahora);
+      const respuesta = await servicio.responder('hash', true, ahora);
 
       // Assert
       expect(respuesta).toEqual({
@@ -158,7 +158,7 @@ describe('ClienteService', () => {
       responderCon({ autorizacion });
 
       // Act
-      const respuesta = servicio.responder('token', true, ahora);
+      const respuesta = servicio.responder('hash', true, ahora);
 
       // Assert
       await expect(respuesta).rejects.toThrow(mensaje);
@@ -174,7 +174,7 @@ describe('ClienteService', () => {
       responderCon({ autorizacion: autorizada });
 
       // Act
-      const respuesta = await servicio.revocar('token', ahora);
+      const respuesta = await servicio.revocar('hash', ahora);
 
       // Assert
       expect(respuesta).toEqual({ estado: 'sin_autorizacion' });
@@ -193,7 +193,7 @@ describe('ClienteService', () => {
       responderCon({ autorizacion, propuesta });
 
       // Act
-      const retiro = servicio.revocar('token', ahora);
+      const retiro = servicio.revocar('hash', ahora);
 
       // Assert
       await expect(retiro).rejects.toThrow(mensaje);
@@ -215,7 +215,7 @@ describe('ClienteService', () => {
         responderCon({ autorizacion, propuesta });
 
         // Act
-        const respuesta = await servicio.decidir('token', acepta, ahora);
+        const respuesta = await servicio.decidir('hash', acepta, ahora);
 
         // Assert
         expect(respuesta).toEqual({ decision });
@@ -249,7 +249,7 @@ describe('ClienteService', () => {
       responderCon({ autorizacion, propuesta: fila });
 
       // Act
-      const decision = servicio.decidir('token', true, ahora);
+      const decision = servicio.decidir('hash', true, ahora);
 
       // Assert
       await expect(decision).rejects.toThrow(mensaje);
@@ -280,7 +280,7 @@ describe('ClienteService', () => {
       manager.findOneBy.mockResolvedValue(acreditacion);
 
       // Act
-      const vista = await servicio.consultar('token', ahora);
+      const vista = await servicio.consultar('hash', ahora);
 
       // Assert
       expect(vista.contenidoQr).toBe(contenido);
@@ -300,7 +300,7 @@ describe('ClienteService', () => {
       manager.findOneBy.mockResolvedValue(acreditacion);
 
       // Act
-      const vista = await servicio.consultar('token', ahora);
+      const vista = await servicio.consultar('hash', ahora);
 
       // Assert
       expect(vista.contenidoQr).toBeNull();
@@ -312,7 +312,7 @@ describe('ClienteService', () => {
       responderCon({ autorizacion: null });
 
       // Act
-      const consulta = servicio.consultar('token', ahora);
+      const consulta = servicio.consultar('hash', ahora);
 
       // Assert
       await expect(consulta).rejects.toThrow('El enlace no es válido');
