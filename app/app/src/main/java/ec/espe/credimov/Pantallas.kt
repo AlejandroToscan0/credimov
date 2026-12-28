@@ -140,7 +140,6 @@ class Acciones(
     val revocar: () -> Unit = {},
     val decidir: (Boolean) -> Unit = {},
     val actualizar: () -> Unit = {},
-    val salir: () -> Unit = {},
     val entrarAlBanco: (String, String) -> Unit = { _, _ -> },
     val elegir: (String?) -> Unit = {},
     val salirDelBanco: () -> Unit = {},
@@ -157,9 +156,9 @@ fun TemaCrediMov(esBanco: Boolean = false, contenido: @Composable () -> Unit) {
 fun Aplicacion(estado: Estado, acciones: Acciones) {
     var entrando by rememberSaveable { mutableStateOf(false) }
     val banco = estado.banco
-    val enBanco = banco != null || (entrando && estado.token == null)
+    val enBanco = banco != null || entrando
     // Cada pantalla empieza desde arriba
-    val pantalla = listOf(banco?.elegida, estado.token, enBanco, banco != null)
+    val pantalla = listOf(banco?.elegida, enBanco, banco != null)
 
     TemaCrediMov(enBanco) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -176,15 +175,11 @@ fun Aplicacion(estado: Estado, acciones: Acciones) {
                         banco?.elegida != null -> {
                             val volver = { acciones.elegir(null) }
                             BackHandler(onBack = volver)
-                            DetalleSolicitud(estado, banco.vista, acciones, "Volver a mi cuenta", volver)
+                            DetalleSolicitud(estado, banco.vista, acciones, volver)
                         }
                         banco != null -> {
                             BackHandler(onBack = acciones.salirDelBanco)
-                            InicioBanco(banco, estado.error ?: estado.errorConexion, acciones)
-                        }
-                        estado.token != null -> {
-                            BackHandler(onBack = acciones.salir)
-                            DetalleSolicitud(estado, estado.vista, acciones, "Salir de esta solicitud", acciones.salir)
+                            InicioBanco(banco, estado.error ?: estado.errorConexion, estado.ocupado, acciones)
                         }
                         entrando -> {
                             BackHandler { entrando = false }
@@ -200,8 +195,6 @@ fun Aplicacion(estado: Estado, acciones: Acciones) {
 
 @Composable
 private fun Inicio(estado: Estado, acciones: Acciones, irAlBanco: () -> Unit) {
-    var codigo by rememberSaveable { mutableStateOf("") }
-    var conCodigo by rememberSaveable { mutableStateOf(false) }
     var editando by rememberSaveable { mutableStateOf(false) }
     var servidor by rememberSaveable(estado.servidor) { mutableStateOf(estado.servidor) }
 
@@ -209,24 +202,8 @@ private fun Inicio(estado: Estado, acciones: Acciones, irAlBanco: () -> Unit) {
     Aviso(estado.error)
     Tarjeta {
         Subtitulo("Entra desde tu banco")
-        Text("Ahí llegan las solicitudes que registra el almacén. Las autorizas y respondes la propuesta.")
+        Text("Ahí llegan tus solicitudes. También puedes leer el QR del asesor, autorizar y responder la propuesta.")
         BotonPrincipal("Entrar a mi banco", onClick = irAlBanco)
-    }
-    Tarjeta {
-        Subtitulo("O con el QR del asesor")
-        BotonSecundario("Leer QR del almacén", onClick = acciones.leerQr)
-        if (conCodigo) {
-            OutlinedTextField(
-                value = codigo,
-                onValueChange = { codigo = it },
-                label = { Text("Código del asesor") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            BotonSecundario("Abrir con el código") { acciones.abrir(codigo) }
-        } else {
-            TextButton(onClick = { conCodigo = true }) { Text("La cámara no funciona") }
-        }
     }
     if (editando) {
         Tarjeta {
@@ -254,8 +231,7 @@ private fun DetalleSolicitud(
     estado: Estado,
     vista: Vista?,
     acciones: Acciones,
-    textoSalir: String,
-    salir: () -> Unit,
+    volver: () -> Unit,
 ) {
     val error = estado.error ?: estado.errorConexion
     if (vista == null) {
@@ -266,7 +242,7 @@ private fun DetalleSolicitud(
         } else {
             BotonPrincipal("Volver a intentar", habilitado = !estado.ocupado, onClick = acciones.actualizar)
         }
-        BotonSecundario(textoSalir, onClick = salir)
+        BotonSecundario("Volver a mi cuenta", onClick = volver)
         return
     }
 
@@ -282,7 +258,7 @@ private fun DetalleSolicitud(
     }
     ResumenCompra(vista.compra)
     if (paso.puedeRetirar) Retirar(estado.ocupado, acciones.revocar)
-    TextButton(onClick = salir, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(textoSalir) }
+    TextButton(onClick = volver, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Volver a mi cuenta") }
 }
 
 // Los tres momentos del cliente. Se lee como una sola frase con TalkBack.

@@ -72,9 +72,9 @@ export default function Evaluaciones({ alListar, alVerificar }) {
         <section className="tarjeta" aria-labelledby="titulo-codigo">
           <h2 id="titulo-codigo">Con el código</h2>
           <div className="solicitud-campo">
-            <label htmlFor="contenido">Código del cliente</label>
+            <label htmlFor="codigo-evaluacion">Código del cliente</label>
             <input
-              id="contenido"
+              id="codigo-evaluacion"
               value={contenido}
               onChange={(evento) => setContenido(evento.target.value)}
               autoComplete="off"

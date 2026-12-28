@@ -99,15 +99,15 @@ export default function DetalleSolicitud({ id, enlaceInicial = '', alConsultar, 
                   <CodigoQr contenido={enlace} descripcion={`QR del enlace de la solicitud ${solicitud.numero}`} />
                   <div>
                     <ol>
-                      <li>Pide al cliente que entre a su banco desde la app <strong>CrediMov</strong>. Ahí ya le llegó esta solicitud.</li>
-                      <li>Si prefiere no entrar, que toque <strong>Leer QR del almacén</strong> y apunte a esta pantalla.</li>
+                      <li>Pide al cliente que entre a su banco desde la app <strong>CrediMov</strong>.</li>
+                      <li>La solicitud ya le llegó. También puede tocar <strong>Leer QR del almacén</strong> y apuntar a esta pantalla.</li>
                       <li>Él decide si autoriza. Esta página se actualiza sola.</li>
                     </ol>
                     <CopiarCodigo contenido={enlace} />
                     <button type="button" className="boton-secundario" onClick={renovar} disabled={renovando}>
                       {renovando ? 'Creando…' : 'Crear otro enlace'}
                     </button>
-                    <p className="nota">Al crear otro, el anterior deja de funcionar.</p>
+                    <p className="nota">Al crear otro, el anterior deja de funcionar. Solo lo abre el titular de la cédula registrada.</p>
                   </div>
                 </div>
               ) : (
@@ -119,6 +119,13 @@ export default function DetalleSolicitud({ id, enlaceInicial = '', alConsultar, 
                 </>
               )}
             </section>
+          )}
+
+          {solicitud.estado === PENDIENTE && (
+            <details className="tarjeta">
+              <summary>El cliente no puede o no quiere autorizar</summary>
+              <CierreSolicitud alVender={cerrar(alVender)} alDesistir={cerrar(alDesistir)} />
+            </details>
           )}
 
           {solicitud.propuesta && <PropuestaLeida propuesta={solicitud.propuesta} />}

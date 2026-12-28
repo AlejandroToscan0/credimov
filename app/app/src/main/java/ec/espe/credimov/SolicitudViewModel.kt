@@ -13,12 +13,10 @@ import kotlinx.coroutines.launch
 
 private const val CADA_MS = 3_000L
 // Así ve el emulador de Android a la computadora donde corre
-const val SERVIDOR_EMULADOR = "http://10.0.2.2:3002"
+const val SERVIDOR_EMULADOR = "http://10.0.2.2:3003"
 
 data class Estado(
     val servidor: String,
-    val token: String? = null,
-    val vista: Vista? = null,
     val ocupado: Boolean = false,
     // Lo que falló al tocar un botón. Se queda hasta la siguiente acción.
     val error: String? = null,
@@ -41,10 +39,7 @@ data class SesionBanco(
 class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
     private val guardado = app.getSharedPreferences("credimov", Context.MODE_PRIVATE)
     private val _estado = MutableStateFlow(
-        Estado(
-            servidor = guardado.getString("servidor", null) ?: SERVIDOR_EMULADOR,
-            token = guardado.getString("token", null),
-        ),
+        Estado(servidor = normalizarServidor(guardado.getString("servidor", null).orEmpty())),
     )
     val estado = _estado.asStateFlow()
 
@@ -52,14 +47,7 @@ class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun seguir() {
         while (true) {
             val actual = _estado.value
-            val paso = actual.vista?.let(::pasoDe)
-            if (!actual.ocupado) {
-                if (actual.banco != null) {
-                    consultarBanco(actual.banco.sesion)
-                } else if (actual.token != null && (paso == null || paso.esperaAlAlmacen)) {
-                    consultar(actual.token)
-                }
-            }
+            if (!actual.ocupado && actual.banco != null) consultar(actual.banco.sesion)
             delay(CADA_MS)
         }
     }
@@ -70,9 +58,31 @@ class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
         _estado.update { it.copy(banco = SesionBanco(sesion, cuenta)) }
     }
 
+    // El QR del asesor. El almacén comprueba que la solicitud sea del cliente que entró.
+    fun abrir(contenido: String) {
+        val sesion = _estado.value.banco?.sesion ?: return
+        val token = leerEnlace(contenido)
+        if (token == null) {
+            _estado.update { it.copy(error = "Ese código no es un enlace de CrediMov. Pide al asesor que te muestre el QR.") }
+            return
+        }
+        trabajar {
+            val id = BancoApi(servidor, sesion).abrirEnlace(token)
+            elegir(id)
+        }
+    }
+
     fun elegir(id: String?) {
         _estado.update { it.copy(banco = it.banco?.copy(elegida = id), error = null) }
     }
+
+    fun actualizar() = trabajar { }
+
+    fun responder(autoriza: Boolean) = conSolicitud { responder(it, autoriza) }
+
+    fun revocar() = conSolicitud { revocar(it) }
+
+    fun decidir(acepta: Boolean) = conSolicitud { decidir(it, acepta) }
 
     fun salirDelBanco() {
         val sesion = _estado.value.banco?.sesion ?: return
@@ -84,30 +94,6 @@ class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
                 // Si no se pudo avisar, la sesión vence sola a los 15 minutos
             }
         }
-    }
-
-    fun abrir(contenido: String) {
-        val token = leerEnlace(contenido)
-        if (token == null) {
-            _estado.update { it.copy(error = "Ese código no es un enlace de CrediMov. Pide al asesor que te muestre el QR.") }
-            return
-        }
-        guardado.edit { putString("token", token) }
-        _estado.update { it.copy(token = token, vista = null, error = null, errorConexion = null) }
-        actualizar()
-    }
-
-    fun actualizar() = ejecutar { }
-
-    fun responder(autoriza: Boolean) = ejecutar { responder(autoriza) }
-
-    fun revocar() = ejecutar { revocar() }
-
-    fun decidir(acepta: Boolean) = ejecutar { decidir(acepta) }
-
-    fun salir() {
-        guardado.edit { remove("token") }
-        _estado.update { Estado(servidor = it.servidor) }
     }
 
     fun cambiarServidor(direccion: String) {
@@ -122,17 +108,13 @@ class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
 
     private val servidor get() = _estado.value.servidor
 
-    // Hace la acción donde corresponda: en el banco o con el enlace del almacén
-    private fun ejecutar(accion: suspend AccesoSolicitud.() -> Unit) = trabajar {
-        val banco = _estado.value.banco
-        val token = _estado.value.token
-        when {
-            banco?.elegida != null -> BancoApi(servidor, banco.sesion).solicitud(banco.elegida).accion()
-            token != null -> ClienteApi(servidor, token).accion()
-        }
+    private fun conSolicitud(accion: suspend BancoApi.(String) -> Unit) {
+        val banco = _estado.value.banco ?: return
+        val id = banco.elegida ?: return
+        trabajar { BancoApi(servidor, banco.sesion).accion(id) }
     }
 
-    // Un pedido a la vez. Al terminar trae cómo quedó la solicitud.
+    // Un pedido a la vez. Al terminar trae cómo quedaron las solicitudes.
     private fun trabajar(trabajo: suspend () -> Unit) {
         if (_estado.value.ocupado) return
         _estado.update { it.copy(ocupado = true, error = null) }
@@ -143,17 +125,12 @@ class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
             } catch (error: ErrorApi) {
                 error.message
             }
-            val actual = _estado.value
-            if (actual.banco != null) {
-                consultarBanco(actual.banco.sesion)
-            } else if (actual.token != null) {
-                consultar(actual.token)
-            }
+            _estado.value.banco?.let { consultar(it.sesion) }
             _estado.update { it.copy(ocupado = false, error = fallo ?: it.error) }
         }
     }
 
-    private suspend fun consultarBanco(sesion: String) {
+    private suspend fun consultar(sesion: String) {
         try {
             val almacen = BancoApi(servidor, sesion).consultarSolicitudes()
             _estado.update { actual ->
@@ -170,29 +147,14 @@ class SolicitudViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-
-    private suspend fun consultar(token: String) {
-        val resultado = try {
-            Result.success(ClienteApi(servidor, token).consultar())
-        } catch (error: ErrorApi) {
-            Result.failure(error)
-        }
-        _estado.update { actual ->
-            // Si mientras tanto se abrió otra solicitud, esta respuesta ya no sirve
-            if (actual.token != token) return@update actual
-            resultado.fold(
-                onSuccess = { actual.copy(vista = it, errorConexion = null) },
-                onFailure = { actual.copy(errorConexion = it.message) },
-            )
-        }
-    }
 }
 
-// Acepta 192.168.1.5, 192.168.1.5:3002 o la dirección completa
+// Acepta 192.168.1.5, 192.168.1.5:3003 o la dirección completa. Antes la app
+// usaba el puerto 3002, por eso si quedó guardado se cambia.
 fun normalizarServidor(direccion: String): String {
-    val limpia = direccion.trim().trimEnd('/')
+    val limpia = direccion.trim().trimEnd('/').removeSuffix(":3002")
     if (limpia.isEmpty()) return SERVIDOR_EMULADOR
     val conProtocolo = if ("://" in limpia) limpia else "http://$limpia"
     val conPuerto = Regex(":\\d+$").containsMatchIn(conProtocolo)
-    return if (conPuerto || conProtocolo.startsWith("https")) conProtocolo else "$conProtocolo:3002"
+    return if (conPuerto || conProtocolo.startsWith("https")) conProtocolo else "$conProtocolo:3003"
 }

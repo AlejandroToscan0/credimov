@@ -72,6 +72,16 @@ test('un rol que escribe la ruta de otro no recibe la pantalla', () => {
   assert.ok(asesor.includes('Esta página no está en tu menú'))
 })
 
+test('la etiqueta del QR de evaluación apunta a un campo con identificador único', () => {
+  // Act
+  const html = renderizar({ ruta: '/evaluacion', sesion: { rol: 'responsableCredito' } })
+
+  // Assert
+  assert.equal((html.match(/ id="contenido"/g) ?? []).length, 1)
+  assert.match(html, /<label for="codigo-evaluacion">Código del cliente<\/label>/)
+  assert.match(html, /<input[^>]* id="codigo-evaluacion"/)
+})
+
 test('sin una sesión con rol conocido se muestra el ingreso', () => {
   // Act
   const html = renderizar({ ruta: '/evaluacion', sesion: { rol: 'desconocido' } })
